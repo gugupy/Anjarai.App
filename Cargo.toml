@@ -1,0 +1,46 @@
+[package]
+name = "anjarai"
+version = "0.1.0"
+edition = "2024"
+description = "Anjarai — browse local folders and cloud storage (S3, GCS, Azure Blob) in one native app"
+homepage = "https://anjarai.app"
+default-run = "anjarai"
+
+# Used by `cargo bundle` to build a macOS .app (so the menu bar says "Anjarai").
+[package.metadata.bundle]
+name = "Anjarai"
+identifier = "app.anjarai.Anjarai"
+icon = [
+    "assets/icon/anjarai-32.png",
+    "assets/icon/anjarai-128.png",
+    "assets/icon/anjarai-256.png",
+    "assets/icon/anjarai-512.png",
+    "assets/icon/anjarai-1024.png",
+]
+
+[dependencies]
+anyhow = "1.0.105"
+dirs = "7.0.0"
+futures = "0.3.34"
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+keyring = "4"
+opendal = { version = "0.60.0", features = ["services-azblob", "services-fs", "services-gcs", "services-s3"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "fs", "io-util", "macros"] }
+toml = "1.2.3"
+unicode-segmentation = "1.14.0"
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+# App icon at runtime: Dock icon for unbundled macOS runs, X11 window icon.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

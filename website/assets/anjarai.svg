@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Anjarai</title>
+  <defs>
+    <mask id="mark" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+    <rect width="1024" height="1024" fill="black"/>
+    <path d="M240.0 368.0 L240.0 656.0 A272.0 111.5 0 0 0 784.0 656.0 L784.0 368.0 Z" fill="white"/>
+    <ellipse cx="512" cy="368.0" rx="272" ry="111.5" fill="white"/>
+    <ellipse cx="512" cy="368.0" rx="242" ry="99.2" fill="black"/>
+    <ellipse cx="512.0" cy="368.0" rx="54" ry="22.1" fill="white"/>
+    <ellipse cx="512.0" cy="307.3" rx="54" ry="22.1" fill="white"/>
+    <ellipse cx="640.2" cy="337.7" rx="54" ry="22.1" fill="white"/>
+    <ellipse cx="640.2" cy="398.3" rx="54" ry="22.1" fill="white"/>
+    <ellipse cx="512.0" cy="428.7" rx="54" ry="22.1" fill="white"/>
+    <ellipse cx="383.8" cy="398.3" rx="54" ry="22.1" fill="white"/>
+    <ellipse cx="383.8" cy="337.7" rx="54" ry="22.1" fill="white"/>
+    <path d="M240.0 388.0 A272.0 111.5 0 0 0 784.0 388.0" fill="none" stroke="black" stroke-width="16"/>
+    <path d="M240.0 477.3 A272.0 111.5 0 0 0 784.0 477.3" fill="none" stroke="black" stroke-width="16"/>
+    <path d="M240.0 566.7 A272.0 111.5 0 0 0 784.0 566.7" fill="none" stroke="black" stroke-width="16"/>
+    <path d="M332.5 520.4 Q397.8 542.9 468.5 546.7" fill="none" stroke="black" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="653.4" cy="531.9" r="13" fill="black"/>
+    <path d="M332.5 609.8 Q397.8 632.2 468.5 636.1" fill="none" stroke="black" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="653.4" cy="621.3" r="13" fill="black"/>
+    <path d="M332.5 699.1 Q397.8 721.5 468.5 725.4" fill="none" stroke="black" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="653.4" cy="710.6" r="13" fill="black"/>
+    </mask>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#2a1f5c"/>
+  <rect width="1024" height="1024" fill="#f4a940" mask="url(#mark)"/>
+</svg>

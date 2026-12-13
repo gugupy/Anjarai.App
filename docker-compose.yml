@@ -1,0 +1,62 @@
+# Local storage emulators for developing/testing the explorer.
+#
+#   docker compose up -d                    # everything
+#   docker compose up -d azurite            # just one
+#
+# Connection settings for the app are in README.md ("Local emulators").
+# All credentials below are local development defaults, not secrets.
+
+# Fixed project name, so containers are anjarai-<service>-1 whatever the folder is called.
+name: anjarai
+
+services:
+  # Azure Blob — http://127.0.0.1:10000/devstoreaccount1
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    command: >
+      azurite-blob
+      --blobHost 0.0.0.0
+      --blobPort 10000
+      --location /data
+      --skipApiVersionCheck
+    ports:
+      - "127.0.0.1:10000:10000"
+    volumes:
+      - azurite-data:/data
+    restart: unless-stopped
+
+  # S3-compatible (RustFS, MinIO-compatible) — http://127.0.0.1:9000, console :9001
+  # Create buckets with: aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://demo
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - s3-data:/data
+    restart: unless-stopped
+
+  # Google Cloud Storage — http://127.0.0.1:4443 (no auth)
+  fake-gcs:
+    image: fsouza/fake-gcs-server:latest
+    command: >
+      -scheme http
+      -port 4443
+      -public-host 127.0.0.1:4443
+      -external-url http://127.0.0.1:4443
+      -backend filesystem
+      -filesystem-root /data
+    ports:
+      - "127.0.0.1:4443:4443"
+    volumes:
+      - fake-gcs-data:/data
+    restart: unless-stopped
+
+volumes:
+  azurite-data:
+  s3-data:
+  fake-gcs-data:
