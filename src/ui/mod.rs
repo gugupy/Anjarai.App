@@ -28,11 +28,7 @@ pub fn backend_icon(kind: BackendKind, size: f32) -> AnyElement {
         BackendKind::Gcs => "cloud",
         BackendKind::Azblob => "server.rack",
     };
-    let accent = theme::blue();
-    let rgb = [accent.r, accent.g, accent.b].iter().fold(0u32, |acc, c| {
-        (acc << 8) | (c.clamp(0., 1.) * 255.).round() as u32
-    });
-    let icon = crate::system::symbol_icon(symbol, rgb).or_else(|| {
+    let icon = crate::system::symbol_icon(symbol, rgb_of(theme::blue())).or_else(|| {
         crate::system::named_icon(if kind == BackendKind::Fs {
             "NSComputer"
         } else {
@@ -126,6 +122,48 @@ pub fn tool_button(
     } else {
         base.text_color(theme::overlay0())
     }
+}
+
+/// A square, borderless toolbar button showing an SF Symbol (e.g.
+/// `"arrow.clockwise"`), dimmed like `tool_button` text and full strength on
+/// hover. Off macOS, or if the symbol is missing, it shows `fallback` text.
+pub fn icon_tool_button(
+    id: impl Into<ElementId>,
+    symbol: &'static str,
+    fallback: &'static str,
+    enabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let id = id.into();
+    let group: SharedString = format!("icon-tool-{id}").into();
+    // Draw the symbol in the full text colour and dim it with opacity, so
+    // hover can brighten it like the text buttons.
+    let dim = if enabled {
+        theme::subtext().a
+    } else {
+        theme::overlay0().a
+    };
+    let content = match crate::system::symbol_icon(symbol, rgb_of(theme::text())) {
+        Some(icon) => img(icon)
+            .size(px(17.))
+            .opacity(dim)
+            .when(enabled, |i| i.group_hover(group.clone(), |s| s.opacity(1.)))
+            .into_any_element(),
+        None => div().text_size(px(15.)).child(fallback).into_any_element(),
+    };
+    tool_button(id, "", enabled, on_click)
+        .group(group)
+        .w(px(28.))
+        .justify_center()
+        .px_0()
+        .child(content)
+}
+
+/// An opaque colour as 0xRRGGBB (alpha ignored).
+fn rgb_of(c: gpui::Rgba) -> u32 {
+    [c.r, c.g, c.b].iter().fold(0u32, |acc, v| {
+        (acc << 8) | (v.clamp(0., 1.) * 255.).round() as u32
+    })
 }
 
 /// Set while the mouse is pressed on a drag region and hasn't moved yet.

@@ -14,8 +14,8 @@ use opendal::Operator;
 
 use super::text_input::{InputEvent, TextInput};
 use super::{
-    TOOLBAR_H, drag_region, format_date_time, format_modified, format_size, kind_label, now_unix,
-    theme, tool_button,
+    TOOLBAR_H, drag_region, format_date_time, format_modified, format_size, icon_tool_button,
+    kind_label, now_unix, theme, tool_button,
 };
 use crate::runtime::spawn_io;
 use crate::storage::ops::{self, Details, Item};
@@ -693,17 +693,13 @@ impl Browser {
                 has_sel,
                 cx.listener(|this, _, window, cx| this.delete(window, cx)),
             ))
-            .child(
-                tool_button(
-                    "refresh",
-                    "⟳",
-                    true,
-                    cx.listener(|this, _, _, cx| this.refresh(cx)),
-                )
-                .text_size(px(15.))
-                .w(px(28.))
-                .justify_center(),
-            )
+            .child(icon_tool_button(
+                "refresh",
+                "arrow.clockwise",
+                "⟳",
+                true,
+                cx.listener(|this, _, _, cx| this.refresh(cx)),
+            ))
             .child(
                 div()
                     .w(px(180.))
