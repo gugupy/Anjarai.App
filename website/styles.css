@@ -326,6 +326,40 @@ code { font-family: var(--mono); font-size: 13px; line-height: 1.7; }
 }
 .steps .cell b { color: var(--text); font-weight: 500; }
 
+/* first launch (Gatekeeper) */
+.gk { margin-top: 2.5rem; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+.gk-dialog {
+  margin: 0; padding: 1.4rem 1.2rem 1rem; border-radius: 12px; text-align: center;
+  border: 1px solid var(--line-strong); background: var(--panel-2);
+  box-shadow: 0 18px 40px rgb(0 0 0 / .25);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+.gk-dialog img { margin: 0 auto .8rem; }
+.gk-dialog-title { font-weight: 600; font-size: 14px; color: var(--text); }
+.gk-dialog-text { margin-top: .45rem; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.gk-dialog-buttons { margin-top: 1rem; display: grid; gap: .45rem; }
+.gk-btn { display: block; padding: .38rem; border-radius: 7px; font-size: 13px; background: var(--panel); border: 1px solid var(--line-strong); color: var(--text); }
+.gk-btn-default { background: #0a84ff; border-color: #0a84ff; color: #fff; outline: 2px solid var(--saffron); outline-offset: 2px; }
+.gk-dialog figcaption { margin-top: .9rem; font-size: 12px; color: var(--accent-text); }
+.gk-steps { margin: 0; padding: 0; list-style: none; counter-reset: gk; display: grid; gap: 1.1rem; }
+.gk-steps li { counter-increment: gk; position: relative; min-height: 1.7rem; padding: .1rem 0 0 2.6rem; color: var(--muted); font-size: 14px; }
+.gk-steps li::before {
+  content: counter(gk); position: absolute; left: 0; top: 0;
+  display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
+  border: 1px solid rgb(244 169 64 / .5); border-radius: 50%; color: var(--accent-text); font-size: 12.5px;
+}
+.gk-steps b { color: var(--text); font-weight: 500; }
+.gk-steps i { color: var(--text); }
+.gk-more { margin-top: 3rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 3rem); }
+.gk-more p { margin-top: .4rem; color: var(--muted); font-size: 13.5px; }
+.gk-more a { color: var(--accent-text); }
+.gk-terminal { margin-top: 1rem; width: 100%; }
+.gk-terminal pre { white-space: pre-wrap; word-break: break-all; }
+@media (max-width: 720px) {
+  .gk, .gk-more { grid-template-columns: minmax(0, 1fr); }
+  .gk-dialog { max-width: 300px; }
+}
+
 /* ---------- footer ---------- */
 .foot > .frame.foot-inner { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; padding-block: 3rem; }
 .foot-brand { display: flex; gap: .8rem; align-items: flex-start; color: var(--muted); font-size: 13.5px; }

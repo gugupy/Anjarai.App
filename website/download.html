@@ -105,13 +105,57 @@
           </li>
           <li class="cell">
             <h3>Approve it once</h3>
-            <p>Open Anjarai. When macOS says it can't verify the app, click <b>Done</b>, then go to <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>
+            <p>Open Anjarai. When macOS says it can't verify the app, click <b>Done</b>, then <b>Open Anyway</b> in System Settings. <a href="#gatekeeper">Step by step →</a></p>
           </li>
           <li class="cell">
             <h3>Add a connection</h3>
             <p>Pick a folder, an S3 bucket, a Google Cloud bucket or an Azure container. Passwords and keys are kept in your Keychain.</p>
           </li>
         </ol>
+      </div>
+    </section>
+
+    <!-- Gatekeeper -->
+    <section class="band" id="gatekeeper" aria-labelledby="gk-title">
+      <div class="frame">
+        <div class="section-head">
+          <p class="tag"><img src="assets/anjarai-mono.svg" alt="" width="16" height="13"> First launch</p>
+          <h2 id="gk-title">“Apple could not verify Anjarai”</h2>
+          <p>The first time you open Anjarai, macOS shows this warning. Here's how to open it anyway. You only do this once.</p>
+        </div>
+        <div class="gk">
+          <figure class="gk-dialog" aria-label="The macOS warning">
+            <img src="assets/anjarai.svg" alt="" width="56" height="56">
+            <p class="gk-dialog-title">“Anjarai” Not Opened</p>
+            <p class="gk-dialog-text">Apple could not verify “Anjarai” is free of malware that may harm your Mac or compromise your privacy.</p>
+            <div class="gk-dialog-buttons">
+              <span class="gk-btn gk-btn-default">Done</span>
+              <span class="gk-btn">Move to Trash</span>
+            </div>
+            <figcaption>Click <b>Done</b>. Don't move it to the Trash.</figcaption>
+          </figure>
+          <ol class="gk-steps">
+            <li><b>Click Done</b> in the warning.</li>
+            <li>Open <b>System Settings</b> (Apple menu ›&nbsp;System Settings) and choose <b>Privacy &amp; Security</b> in the sidebar.</li>
+            <li>Scroll down to <b>Security</b>. You'll see <i>“Anjarai” was blocked to protect your Mac.</i></li>
+            <li>Click <b>Open Anyway</b>, then confirm with your password or Touch ID.</li>
+            <li>Anjarai opens. From now on it opens like any other app.</li>
+          </ol>
+        </div>
+        <div class="gk-more">
+          <div>
+            <h3>Why the warning?</h3>
+            <p>macOS warns about any downloaded app that Apple hasn't notarized. It doesn't mean anything was found in Anjarai. Notarized releases are on the <a href="./#roadmap">roadmap</a>, and then this step goes away. The <a href="https://github.com/gugupy/Anjarai.App">source code</a> is public if you'd like to check it or build it yourself.</p>
+          </div>
+          <div>
+            <h3>Prefer Terminal?</h3>
+            <p>After dragging Anjarai to Applications, this does the same as Open Anyway: it removes the “downloaded from the internet” flag.</p>
+            <div class="terminal gk-terminal">
+              <div class="terminal-bar"><span>Terminal</span><button type="button" class="btn btn-ghost btn-sm" data-copy="gk-cmd">Copy</button></div>
+<pre id="gk-cmd"><code>xattr -dr com.apple.quarantine /Applications/Anjarai.app</code></pre>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
