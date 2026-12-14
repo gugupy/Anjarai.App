@@ -325,9 +325,21 @@ fn connections_grid(connections: &[Connection], cx: &mut Context<Workspace>) -> 
                     div()
                         .flex()
                         .items_center()
-                        .justify_between()
+                        .gap_2()
                         .child(super::backend_icon(conn.kind, 32.))
-                        .child(pill(conn.kind.label())),
+                        .child(pill(conn.kind.label()))
+                        .child(div().flex_1())
+                        .child(super::icon_tool_button(
+                            ("home-conn-edit", i),
+                            "square.and.pencil",
+                            "✎",
+                            true,
+                            cx.listener(move |this, _, window, cx| {
+                                // Don't also open the connection (the card's click).
+                                cx.stop_propagation();
+                                this.edit_connection(id, window, cx)
+                            }),
+                        )),
                 )
                 .child(
                     div()

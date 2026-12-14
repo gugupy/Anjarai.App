@@ -3,6 +3,7 @@ pub mod browser;
 pub mod connection_form;
 pub mod home;
 pub mod menus;
+pub mod sidebar;
 pub mod text_input;
 pub mod theme;
 pub mod workspace;
@@ -134,6 +135,19 @@ pub fn icon_tool_button(
     enabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
+    icon_button(id, symbol, fallback, enabled, 28., on_click)
+}
+
+/// Like [`icon_tool_button`] but `size` px square (the symbol is ~60% of it),
+/// for tight spots such as sidebar rows.
+pub fn icon_button(
+    id: impl Into<ElementId>,
+    symbol: &'static str,
+    fallback: &'static str,
+    enabled: bool,
+    size: f32,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
     let id = id.into();
     let group: SharedString = format!("icon-tool-{id}").into();
     // Draw the symbol in the full text colour and dim it with opacity, so
@@ -145,15 +159,18 @@ pub fn icon_tool_button(
     };
     let content = match crate::system::symbol_icon(symbol, rgb_of(theme::text())) {
         Some(icon) => img(icon)
-            .size(px(17.))
+            .size(px((size * 0.6).round()))
             .opacity(dim)
             .when(enabled, |i| i.group_hover(group.clone(), |s| s.opacity(1.)))
             .into_any_element(),
-        None => div().text_size(px(15.)).child(fallback).into_any_element(),
+        None => div()
+            .text_size(px((size * 0.54).round()))
+            .child(fallback)
+            .into_any_element(),
     };
     tool_button(id, "", enabled, on_click)
         .group(group)
-        .w(px(28.))
+        .size(px(size))
         .justify_center()
         .px_0()
         .child(content)

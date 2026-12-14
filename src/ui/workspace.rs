@@ -6,15 +6,14 @@ use std::time::Duration;
 
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyBinding, PromptLevel,
-    SharedString, Subscription, Window, actions, div, img, prelude::*, px,
+    SharedString, Subscription, Window, actions, div, prelude::*, px,
 };
 use uuid::Uuid;
 
 use super::browser::{Browser, BrowserEvent};
 use super::connection_form::{ConnectionForm, FormEvent};
 use super::theme::{self, ThemeMode};
-use super::{TOOLBAR_H, backend_icon, drag_region, home, menus, now_unix, tool_button};
-use crate::brand;
+use super::{TOOLBAR_H, drag_region, home, menus, now_unix, sidebar};
 use crate::storage::config::RecentLocation;
 use crate::storage::detect::{self, Detected};
 use crate::storage::{self, BackendKind, Connection, config, secrets};
@@ -295,25 +294,49 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let form = cx.new(|cx| ConnectionForm::new(kind, window, cx));
+        self.show_form(form, window, cx);
+    }
+
+    /// Open the form to change saved connection `id`.
+    pub(super) fn edit_connection(
+        &mut self,
+        id: Uuid,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(conn) = self.connections.iter().find(|c| c.id == id).cloned() else {
+            return;
+        };
+        let form = cx.new(|cx| ConnectionForm::edit(&conn, window, cx));
+        self.show_form(form, window, cx);
+    }
+
+    fn show_form(
+        &mut self,
+        form: Entity<ConnectionForm>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let sub = cx.subscribe_in(&form, window, |this, _, event, window, cx| {
             match event {
                 FormEvent::Saved {
                     connection,
                     secrets: secret_values,
                 } => {
-                    for (key, value) in secret_values {
-                        if let Err(e) = secrets::set(connection.id, key, value) {
-                            this.error =
-                                Some(format!("Failed to store secret in keychain: {e:#}").into());
-                            cx.notify();
-                            return;
-                        }
-                    }
                     let id = connection.id;
-                    this.connections.push(connection.clone());
-                    this.persist();
+                    let is_new = !this.connections.iter().any(|c| c.id == id);
+                    if let Err(e) = this.save_connection(connection, secret_values) {
+                        this.error =
+                            Some(format!("Failed to store secret in keychain: {e:#}").into());
+                        cx.notify();
+                        return;
+                    }
                     this.form = None;
-                    this.activate(id, String::new(), window, cx);
+                    // Open a new connection. An edited one is reopened only if it
+                    // is the one being browsed, so its new settings take effect.
+                    if is_new || this.active == Some(id) {
+                        this.activate(id, String::new(), window, cx);
+                    }
                 }
                 FormEvent::Cancelled => this.form = None,
             }
@@ -324,7 +347,35 @@ impl Workspace {
         cx.notify();
     }
 
-    fn remove(&mut self, id: Uuid, window: &mut Window, cx: &mut Context<Self>) {
+    /// Add a new connection, or replace the saved one with the same id. Secrets
+    /// typed in the form go to the keychain; for an edit, secrets left empty
+    /// keep their saved value, unless the backend changed (then the old
+    /// backend's secrets are removed).
+    fn save_connection(
+        &mut self,
+        connection: &Connection,
+        secret_values: &[(&'static str, String)],
+    ) -> anyhow::Result<()> {
+        let existing = self.connections.iter().position(|c| c.id == connection.id);
+        if let Some(old) = existing.map(|ix| &self.connections[ix])
+            && old.kind != connection.kind
+        {
+            for f in old.kind.fields().iter().filter(|f| f.secret) {
+                let _ = secrets::delete(old.id, f.key);
+            }
+        }
+        for (key, value) in secret_values {
+            secrets::set(connection.id, key, value)?;
+        }
+        match existing {
+            Some(ix) => self.connections[ix] = connection.clone(),
+            None => self.connections.push(connection.clone()),
+        }
+        self.persist();
+        Ok(())
+    }
+
+    pub(super) fn remove(&mut self, id: Uuid, window: &mut Window, cx: &mut Context<Self>) {
         let Some(conn) = self.connections.iter().find(|c| c.id == id).cloned() else {
             return;
         };
@@ -355,90 +406,6 @@ impl Workspace {
             .ok();
         })
         .detach();
-    }
-
-    /// A source-list sidebar, as in Finder: translucent over the window blur,
-    /// with the traffic lights in its top strip.
-    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let on_home = self.browser.is_none();
-        div()
-            .w(px(220.))
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme::sidebar())
-            .border_r_1()
-            .border_color(theme::separator())
-            .child(drag_region(div().h(px(TOOLBAR_H)).flex_none()))
-            .child(
-                div().px_2().child(
-                    sidebar_row("nav-home", on_home)
-                        .on_click(cx.listener(|this, _, window, cx| this.go_home(window, cx)))
-                        .child(img(brand::logo()).size(px(16.)).flex_none())
-                        .child(div().flex_1().child("Home")),
-                ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .pl_4()
-                    .pr_2()
-                    .pt_4()
-                    .pb_1()
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme::overlay0())
-                            .child("Connections"),
-                    )
-                    .child(
-                        tool_button(
-                            "add",
-                            "+",
-                            true,
-                            cx.listener(|this, _, window, cx| {
-                                this.open_form(BackendKind::ALL[0], window, cx)
-                            }),
-                        )
-                        .h(px(20.))
-                        .px_1p5(),
-                    ),
-            )
-            .child(
-                div()
-                    .id("connections")
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .px_2()
-                    .children(self.connections.iter().enumerate().map(|(i, conn)| {
-                        let id = conn.id;
-                        sidebar_row(("conn", i), self.active == Some(id))
-                            .group("conn")
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.activate(id, String::new(), window, cx)
-                            }))
-                            .child(backend_icon(conn.kind, 16.))
-                            .child(div().flex_1().min_w_0().truncate().child(conn.name.clone()))
-                            .child(
-                                div()
-                                    .id(("remove", i))
-                                    .invisible()
-                                    .group_hover("conn", |s| s.visible())
-                                    .px_1()
-                                    .rounded_sm()
-                                    .text_color(theme::overlay0())
-                                    .hover(|s| s.text_color(theme::red()))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.remove(id, window, cx)
-                                    }))
-                                    .child("×"),
-                            )
-                    })),
-            )
     }
 
     /// The title bar over the home page: a draggable strip with the title.
@@ -519,7 +486,12 @@ impl Render for Workspace {
             .flex()
             .size_full()
             .text_color(theme::text())
-            .child(self.render_sidebar(cx))
+            .child(sidebar::render(
+                &self.connections,
+                self.active,
+                self.browser.is_none(),
+                cx,
+            ))
             .child(self.render_main(cx))
             .when_some(self.form.as_ref(), |el, (form, _)| {
                 el.child(
@@ -538,20 +510,4 @@ impl Render for Workspace {
                 )
             })
     }
-}
-
-/// A sidebar row (Home, a connection): 28px, rounded, grey fill when selected.
-fn sidebar_row(id: impl Into<gpui::ElementId>, selected: bool) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .gap_2()
-        .h(px(28.))
-        .px_2()
-        .rounded(px(6.))
-        .text_size(px(13.))
-        .text_color(theme::text())
-        .when(selected, |d| d.bg(theme::surface1()))
-        .when(!selected, |d| d.hover(|s| s.bg(theme::surface0())))
 }

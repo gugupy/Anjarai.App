@@ -1,4 +1,5 @@
-//! Modal form for creating a connection, generated from the backend's field schema.
+//! Modal form for creating or editing a connection, generated from the
+//! backend's field schema.
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, SharedString,
@@ -8,6 +9,8 @@ use gpui::{
 use super::backend_picker::{BackendPicker, POPOVER_MAX_H, PickerEvent};
 use super::text_input::{InputEvent, TextInput};
 use super::{button, primary_button, theme};
+use uuid::Uuid;
+
 use crate::storage::{BackendKind, Browse, Connection, Field};
 
 pub enum FormEvent {
@@ -26,6 +29,8 @@ pub struct ConnectionForm {
     picker: Entity<BackendPicker>,
     name: Entity<TextInput>,
     fields: Vec<(Field, Entity<TextInput>)>,
+    /// Set when editing a saved connection: its id and original backend.
+    editing: Option<(Uuid, BackendKind)>,
     error: Option<SharedString>,
     _picker_sub: Subscription,
     _subs: Vec<Subscription>,
@@ -61,6 +66,7 @@ impl ConnectionForm {
             _picker_sub: picker_sub,
             name,
             fields: Vec::new(),
+            editing: None,
             error: None,
             _subs: Vec::new(),
         };
@@ -68,14 +74,43 @@ impl ConnectionForm {
         this
     }
 
+    /// A form for changing a saved connection, filled in with its name and
+    /// options. Secrets stay in the keychain and aren't shown: their fields
+    /// start empty, and empty means "keep the saved value".
+    pub fn edit(connection: &Connection, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut this = Self::new(connection.kind, window, cx);
+        this.editing = Some((connection.id, connection.kind));
+        this.set_kind(connection.kind, cx); // again, now with "keep" placeholders
+        this.name
+            .update(cx, |i, cx| i.set_text(connection.name.clone(), cx));
+        for (field, input) in &this.fields {
+            if let Some(value) = connection.options.get(field.key) {
+                input.update(cx, |i, cx| i.set_text(value.clone(), cx));
+            }
+        }
+        this
+    }
+
+    /// Saved secrets are kept when their field is left empty: only while
+    /// editing, and only if the backend hasn't been switched.
+    fn keeps_secrets(&self) -> bool {
+        self.editing.is_some_and(|(_, kind)| kind == self.kind)
+    }
+
     fn set_kind(&mut self, kind: BackendKind, cx: &mut Context<Self>) {
         self.kind = kind;
+        let keep = self.keeps_secrets();
         self.fields = kind
             .fields()
             .iter()
             .map(|f| {
                 let input = cx.new(|cx| {
-                    let input = TextInput::new(f.placeholder, cx);
+                    let placeholder = if f.secret && keep {
+                        "Saved in Keychain · type to replace"
+                    } else {
+                        f.placeholder
+                    };
+                    let input = TextInput::new(placeholder, cx);
                     if f.secret { input.masked() } else { input }
                 });
                 (*f, input)
@@ -105,9 +140,10 @@ impl ConnectionForm {
         }
         let mut options = Vec::new();
         let mut secrets = Vec::new();
+        let keep_secrets = self.keeps_secrets();
         for (field, input) in &self.fields {
             let value = input.read(cx).text().trim().to_string();
-            if field.required && value.is_empty() {
+            if field.required && value.is_empty() && !(field.secret && keep_secrets) {
                 self.error = Some(format!("{} is required", field.label).into());
                 cx.notify();
                 return;
@@ -121,11 +157,14 @@ impl ConnectionForm {
                 options.push((field.key, value));
             }
         }
-        let connection = Connection::new(
+        let mut connection = Connection::new(
             name,
             self.kind,
             options.iter().map(|(k, v)| (*k, v.as_str())),
         );
+        if let Some((id, _)) = self.editing {
+            connection.id = id;
+        }
         cx.emit(FormEvent::Saved {
             connection,
             secrets,
@@ -238,7 +277,11 @@ impl Render for ConnectionForm {
             .border_color(theme::surface1())
             .bg(theme::base())
             .text_color(theme::text())
-            .child(div().text_lg().child("New connection"))
+            .child(div().text_lg().child(if self.editing.is_some() {
+                "Edit connection"
+            } else {
+                "New connection"
+            }))
             .child(Self::labeled("Backend", self.picker.clone()))
             .child(Self::labeled("Name", self.name.clone()))
             .children(self.fields.iter().enumerate().map(|(ix, (field, input))| {
