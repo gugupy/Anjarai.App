@@ -27,3 +27,10 @@ pub fn logo() -> std::sync::Arc<gpui::Image> {
     })
     .clone()
 }
+
+/// Client ID of Anjarai's Microsoft Entra app registration, used for "Sign in
+/// with Microsoft". It identifies the app and is not a secret. Empty until the
+/// app is registered; `ANJARAI_AZURE_CLIENT_ID` overrides it (for development).
+/// Registration: multi-tenant + personal accounts, platform "Mobile and
+/// desktop" with redirect URI `http://localhost`, public client flows allowed.
+pub const AZURE_CLIENT_ID: &str = "";

@@ -20,6 +20,9 @@ pub struct Item {
     /// Last modified, as Unix seconds, when the listing provides it.
     /// Every bundled backend does for files; folders often have none.
     pub modified: Option<i64>,
+    /// What this entry is, when it isn't a plain file or folder (e.g. an Azure
+    /// "Storage account"); shown in the Kind column.
+    pub kind: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -55,6 +58,7 @@ pub async fn list(op: &Operator, dir: &str) -> Result<Vec<Item>> {
                 path: e.path().to_string(),
                 size: (!is_dir).then(|| meta.content_length()),
                 modified: meta.last_modified().map(|t| t.into_inner().as_second()),
+                kind: None,
             }
         })
         .collect();

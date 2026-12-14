@@ -21,6 +21,8 @@ pub struct Field {
     pub required: bool,
     /// Show a native file/folder picker next to the input.
     pub browse: Option<Browse>,
+    /// Set by the app, never typed in the form (e.g. a sign-in token).
+    pub hidden: bool,
 }
 
 impl Field {
@@ -32,6 +34,7 @@ impl Field {
             secret: false,
             required: false,
             browse: None,
+            hidden: false,
         }
     }
     const fn required(mut self) -> Self {
@@ -40,6 +43,10 @@ impl Field {
     }
     const fn secret(mut self) -> Self {
         self.secret = true;
+        self
+    }
+    const fn hidden(mut self) -> Self {
+        self.hidden = true;
         self
     }
     const fn browse(mut self, kind: Browse) -> Self {
@@ -59,6 +66,10 @@ pub enum BackendKind {
     S3,
     Gcs,
     Azblob,
+    /// A Microsoft account signed in with "Sign in with Microsoft": every
+    /// storage account it can reach, not one container.
+    #[serde(rename = "azure_account")]
+    AzureAccount,
 }
 
 impl BackendKind {
@@ -67,6 +78,7 @@ impl BackendKind {
         BackendKind::S3,
         BackendKind::Gcs,
         BackendKind::Azblob,
+        BackendKind::AzureAccount,
     ];
 
     /// OpenDAL scheme string passed to `Operator::via_iter`.
@@ -76,6 +88,7 @@ impl BackendKind {
             BackendKind::S3 => "s3",
             BackendKind::Gcs => "gcs",
             BackendKind::Azblob => "azblob",
+            BackendKind::AzureAccount => "azure",
         }
     }
 
@@ -85,6 +98,7 @@ impl BackendKind {
             BackendKind::S3 => "Amazon S3",
             BackendKind::Gcs => "Google Cloud Storage",
             BackendKind::Azblob => "Azure Blob",
+            BackendKind::AzureAccount => "Microsoft Azure",
         }
     }
 
@@ -96,6 +110,7 @@ impl BackendKind {
             BackendKind::S3 => "🪣",
             BackendKind::Gcs => "🌐",
             BackendKind::Azblob => "☁️",
+            BackendKind::AzureAccount => "🔑",
         }
     }
 
@@ -105,7 +120,10 @@ impl BackendKind {
             BackendKind::Fs => "Folders on this computer",
             BackendKind::S3 => "AWS S3 and S3-compatible storage (R2, MinIO, Wasabi…)",
             BackendKind::Gcs => "Google Cloud Storage buckets",
-            BackendKind::Azblob => "Microsoft Azure Blob Storage containers",
+            BackendKind::Azblob => "One Azure Blob container, with an account key or SAS token",
+            BackendKind::AzureAccount => {
+                "Sign in with Microsoft to browse all your storage accounts"
+            }
         }
     }
 
@@ -134,6 +152,17 @@ impl BackendKind {
                 "blob",
                 "container",
                 "azurite",
+                "cloud",
+            ],
+            BackendKind::AzureAccount => &[
+                "azure",
+                "microsoft",
+                "sign in",
+                "login",
+                "entra",
+                "subscription",
+                "storage account",
+                "blob",
                 "cloud",
             ],
         }
@@ -232,6 +261,22 @@ impl BackendKind {
                 ];
                 FIELDS
             }
+            BackendKind::AzureAccount => {
+                const FIELDS: &[Field] = &[
+                    Field::text(
+                        "directory",
+                        "Azure directory · needed for personal accounts",
+                        "e.g. yournamegmail.onmicrosoft.com; empty for work accounts",
+                    ),
+                    // Filled in by "Sign in with Microsoft", not typed.
+                    Field::text("username", "Account", "").hidden(),
+                    Field::text("home_tenant", "Tenant", "").hidden(),
+                    Field::text(crate::storage::azure::auth::REFRESH_TOKEN, "Sign-in", "")
+                        .secret()
+                        .hidden(),
+                ];
+                FIELDS
+            }
         }
     }
 
@@ -241,7 +286,7 @@ impl BackendKind {
             options.get(key).is_some_and(|v| !v.is_empty())
         };
         match self {
-            BackendKind::Fs => {}
+            BackendKind::Fs | BackendKind::AzureAccount => {}
             BackendKind::S3 => {
                 // Only a fallback: an explicit region or $AWS_REGION still wins.
                 if !is_set(options, "region") {

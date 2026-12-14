@@ -20,7 +20,7 @@ use crate::storage::BackendKind;
 /// The icon for a backend, `size` points square. On macOS it is an SF Symbol
 /// in the accent colour, like Finder's sidebar: a drive for local folders, a
 /// box for S3 buckets, a cloud for Google Cloud Storage, a server rack for
-/// Azure. (Provider logos are licensed for diagrams and docs, not app UI.)
+/// an Azure container, a person for a signed-in Microsoft account. (Provider logos are licensed for diagrams and docs, not app UI.)
 /// Falls back to the system Computer / Network icons, then to the emoji.
 pub fn backend_icon(kind: BackendKind, size: f32) -> AnyElement {
     let symbol = match kind {
@@ -28,6 +28,8 @@ pub fn backend_icon(kind: BackendKind, size: f32) -> AnyElement {
         BackendKind::S3 => "shippingbox",
         BackendKind::Gcs => "cloud",
         BackendKind::Azblob => "server.rack",
+        // A signed-in account rather than one container.
+        BackendKind::AzureAccount => "person.crop.circle.badge.checkmark",
     };
     let icon = crate::system::symbol_icon(symbol, rgb_of(theme::blue())).or_else(|| {
         crate::system::named_icon(if kind == BackendKind::Fs {

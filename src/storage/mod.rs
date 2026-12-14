@@ -1,8 +1,10 @@
+pub mod azure;
 pub mod config;
 pub mod detect;
 mod kind;
 pub mod ops;
 pub mod secrets;
+pub mod source;
 
 use std::collections::BTreeMap;
 
@@ -12,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub use kind::{BackendKind, Browse, Field};
+pub use source::Source;
 
 /// A saved storage connection. `options` holds non-secret OpenDAL options;
 /// secret options are fetched from the keychain when building the operator.
@@ -69,7 +72,25 @@ impl Connection {
                 let opt = |k: &str| self.options.get(k).map(String::as_str).unwrap_or_default();
                 format!("{}/{}", opt("account_name"), opt("container"))
             }
+            BackendKind::AzureAccount => self.options.get("username").cloned().unwrap_or_default(),
         }
+    }
+}
+
+/// Open a connection for browsing.
+pub fn open(conn: &Connection) -> Result<Source> {
+    match conn.kind {
+        BackendKind::AzureAccount => {
+            let tenant = conn
+                .options
+                .get("home_tenant")
+                .map(String::as_str)
+                .unwrap_or("organizations");
+            Ok(Source::Azure(std::sync::Arc::new(
+                azure::AzureSession::open(conn.id, tenant)?,
+            )))
+        }
+        _ => Ok(Source::Op(build_operator(conn)?)),
     }
 }
 

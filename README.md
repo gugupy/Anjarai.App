@@ -17,6 +17,7 @@ available today:
 | Amazon S3 & S3-compatible (R2, MinIO, Wasabi…) | `s3` | ✅ (tested against RustFS) |
 | Google Cloud Storage | `gcs`      | ✅ (tested against fake-gcs-server) |
 | Azure Blob       | `azblob`       | ✅ (tested against Azurite) |
+| Microsoft Azure (sign in) | `azblob` per container | ✅ every storage account your Microsoft account can reach |
 
 Credentials can be left empty to use each cloud's standard sources: `~/.aws`
 profiles and `AWS_*` variables for S3, gcloud application-default credentials
@@ -34,7 +35,11 @@ for GCS, and Azure environment credentials for Azure Blob.
   View, Go, Window, Help) with the standard About panel.
 - **Light, dark and system themes**, switched from **View › Appearance**.
 - Saved connections in a sidebar, created through a form that each backend
-  describes.
+  describes, and editable afterwards (pencil on the Home card or sidebar row).
+- **Sign in with Microsoft**: one "Microsoft Azure" entry that browses
+  *Subscriptions › Storage accounts › Containers › files* across every tenant
+  the account belongs to; new storage accounts appear by themselves. See
+  *Sign in with Microsoft* below.
 - Secret fields (keys and tokens) are stored in the OS keychain and never
   written to the config file.
 - Folder browsing with a clickable path bar and a fast scrolling list (`uniform_list`).
@@ -264,9 +269,12 @@ src/
 ├── runtime.rs           Bridge between GPUI and Tokio (TokioRt global, spawn_io)
 ├── system.rs            macOS bits: accent colour, Finder file icons, About panel
 ├── storage/             No UI code; tested on its own
-│   ├── mod.rs           Connection model, build_operator()
+│   ├── mod.rs           Connection model, open(), build_operator()
 │   ├── kind.rs          BackendKind: scheme, label, form fields, defaults
+│   ├── source.rs        What the browser browses: one operator, or an Azure account
 │   ├── ops.rs           Async operations: list, stat, upload, download, delete, create_dir
+│   ├── azure/           Sign in with Microsoft (auth.rs), Resource Manager (arm.rs),
+│   │                    the subscription › account › container tree (session.rs)
 │   ├── config.rs        Load/save connections.toml (secret fields stripped)
 │   ├── secrets.rs       OS keychain get/set/delete
 │   └── detect.rs        Local emulator detection (Azurite, S3, fake-gcs)
@@ -281,6 +289,43 @@ src/
     ├── connection_form.rs  Form built from BackendKind::fields()
     └── text_input.rs    Single-line input (adapted from gpui examples/input.rs)
 ```
+
+### Sign in with Microsoft
+
+- **Flow:** OAuth authorization code with PKCE and a loopback redirect
+  (`storage/azure/auth.rs`). The browser does the sign-in, Microsoft redirects
+  to `http://localhost:<random port>`, and the app trades the one-time code for
+  tokens. There is no client secret, and the app never sees the password.
+- **Personal Microsoft accounts** (Outlook, Hotmail, or another address such
+  as Gmail used for an Azure subscription) must enter their **Azure
+  directory** in the form, e.g. `yournamegmail.onmicrosoft.com` (Azure portal ›
+  Microsoft Entra ID › Overview › Primary domain). Without it, sign-in starts at
+  the work-and-school entrance (`organizations`), which sends personal accounts
+  back to "Pick an account" in a loop. With it, sign-in goes straight to that
+  directory. Work and school accounts can leave it empty.
+- **What is stored:** only the refresh token, in the Keychain (field
+  `refresh_token`). Microsoft rotates it on use, and the newest is saved each
+  time. Access tokens live in memory.
+- **Browsing:** the levels above containers come from Azure Resource Manager
+  (`storage/azure/arm.rs`) and are read-only. Inside a container, an OpenDAL
+  `Azblob` operator signs requests with the user's storage token, through a
+  custom `credential_provider` (`storage/azure/session.rs`).
+- **Data access needs a data role:** *Storage Blob Data Reader* or
+  *Contributor* on the account or container. Owners and Contributors don't
+  have it by default. Without it a container shows an explanation and a **Use
+  account key instead** button, which fetches the account key with `listKeys`
+  and keeps it in memory for the session.
+- **App registration:** the client ID is `brand::AZURE_CLIENT_ID`, or
+  `ANJARAI_AZURE_CLIENT_ID` for development. To create one in Microsoft Entra
+  ID › App registrations › New registration:
+  1. Supported account types: *Accounts in any organizational directory and
+     personal Microsoft accounts*.
+  2. Redirect URI: platform *Public client/native (mobile & desktop)*, URI
+     `http://localhost`.
+  3. Authentication › *Allow public client flows*: Yes.
+  4. API permissions › Add: *Azure Service Management* › `user_impersonation`,
+     and *Azure Storage* › `user_impersonation` (delegated).
+  5. Copy the *Application (client) ID*. It isn't a secret.
 
 ### Async model: GPUI + Tokio
 
@@ -366,9 +411,11 @@ e.g. `opendal-service-s3`'s `config.rs`.
 
 ## Known limitations / roadmap
 
-- Saved connections can't be edited yet. To change one, remove it and add it again.
-- Azure sign-in with a Microsoft Entra service principal (`client_id`,
-  `client_secret`, `tenant_id`) isn't in the form yet; OpenDAL already supports it.
+- Sign in with Microsoft needs `brand::AZURE_CLIENT_ID` set to an app
+  registration (see *Sign in with Microsoft*); until then the button explains
+  what's missing.
+- Azure sign-in with a service principal (`client_id`, `client_secret`,
+  `tenant_id`) isn't in the form yet; OpenDAL already supports it.
 - Uploads are file-only; folder upload and drag-and-drop are not implemented.
 - No copy/move between connections yet (OpenDAL makes this a stream from one
   operator's reader to another's writer).

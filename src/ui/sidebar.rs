@@ -10,7 +10,10 @@ use super::{TOOLBAR_H, backend_icon, drag_region, icon_button, icon_tool_button,
 use crate::brand;
 use crate::storage::{BackendKind, Connection};
 
-pub const WIDTH: f32 = 220.;
+/// The sidebar fits its longest connection name, between these widths; past
+/// the maximum, names wrap onto more lines.
+pub const MIN_WIDTH: f32 = 220.;
+pub const MAX_WIDTH: f32 = 340.;
 
 /// `active` is the connection being browsed; `None` with `on_home` means Home.
 pub fn render(
@@ -20,7 +23,9 @@ pub fn render(
     cx: &mut Context<Workspace>,
 ) -> Div {
     div()
-        .w(px(WIDTH))
+        .flex_none()
+        .min_w(px(MIN_WIDTH))
+        .max_w(px(MAX_WIDTH))
         .h_full()
         .flex()
         .flex_col()
@@ -97,7 +102,7 @@ fn connection_row(
             cx.listener(move |this, _, window, cx| this.activate(id, String::new(), window, cx)),
         )
         .child(backend_icon(conn.kind, 16.))
-        .child(div().flex_1().min_w_0().child(conn.name.clone()))
+        .child(div().flex_1().min_w_0().child(soft_breaks(&conn.name)))
         .child(
             // Hidden but still taking space, so the name doesn't rewrap on hover.
             div()
@@ -154,4 +159,35 @@ fn row(id: impl Into<gpui::ElementId>, selected: bool) -> Stateful<Div> {
         .text_color(theme::text())
         .when(selected, |d| d.bg(theme::surface1()))
         .when(!selected, |d| d.hover(|s| s.bg(theme::surface0())))
+}
+
+/// `name` with invisible break opportunities (zero-width spaces) after `@`,
+/// `.` and `_`, so long emails and dotted names wrap at a sensible place
+/// rather than mid-word.
+fn soft_breaks(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 8);
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        out.push(c);
+        // Not at the end, and not before a space (which already breaks).
+        if matches!(c, '@' | '.' | '_') && chars.peek().is_some_and(|n| !n.is_whitespace()) {
+            out.push('\u{200B}');
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::soft_breaks;
+
+    #[test]
+    fn breaks_after_email_separators() {
+        assert_eq!(
+            soft_breaks("a.b@c.com"),
+            "a.\u{200B}b@\u{200B}c.\u{200B}com"
+        );
+        assert_eq!(soft_breaks("Sample folder"), "Sample folder");
+        assert_eq!(soft_breaks("end."), "end.");
+    }
 }

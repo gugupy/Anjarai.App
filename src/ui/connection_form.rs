@@ -3,7 +3,7 @@
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, PathPromptOptions, SharedString,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 
 use super::backend_picker::{BackendPicker, POPOVER_MAX_H, PickerEvent};
@@ -11,6 +11,8 @@ use super::text_input::{InputEvent, TextInput};
 use super::{button, primary_button, theme};
 use uuid::Uuid;
 
+use crate::runtime::spawn_io;
+use crate::storage::azure::auth::{self, SignedIn};
 use crate::storage::{BackendKind, Browse, Connection, Field};
 
 pub enum FormEvent {
@@ -32,6 +34,8 @@ pub struct ConnectionForm {
     /// Set when editing a saved connection: its id and original backend.
     editing: Option<(Uuid, BackendKind)>,
     error: Option<SharedString>,
+    /// "Sign in with Microsoft" in progress: waiting for the browser.
+    signing_in: Option<Task<()>>,
     _picker_sub: Subscription,
     _subs: Vec<Subscription>,
 }
@@ -68,6 +72,7 @@ impl ConnectionForm {
             fields: Vec::new(),
             editing: None,
             error: None,
+            signing_in: None,
             _subs: Vec::new(),
         };
         this.set_kind(this.kind, cx);
@@ -99,10 +104,20 @@ impl ConnectionForm {
 
     fn set_kind(&mut self, kind: BackendKind, cx: &mut Context<Self>) {
         self.kind = kind;
+        self.error = None;
+        self.signing_in = None;
+        let name_hint = if kind == BackendKind::AzureAccount {
+            "Default: Azure · your account"
+        } else {
+            "My files"
+        };
+        self.name
+            .update(cx, |i, cx| i.set_placeholder(name_hint, cx));
         let keep = self.keeps_secrets();
         self.fields = kind
             .fields()
             .iter()
+            .filter(|f| !f.hidden)
             .map(|f| {
                 let input = cx.new(|cx| {
                     let placeholder = if f.secret && keep {
@@ -131,7 +146,85 @@ impl ConnectionForm {
         cx.notify();
     }
 
+    /// The backend is set up by signing in, not by typing fields.
+    fn is_sign_in(&self) -> bool {
+        self.kind == BackendKind::AzureAccount
+    }
+
+    /// Open Microsoft's sign-in page in the browser and wait for it to come back.
+    fn sign_in(&mut self, cx: &mut Context<Self>) {
+        if self.signing_in.is_some() {
+            return;
+        }
+        let directory = self
+            .fields
+            .iter()
+            .find(|(f, _)| f.key == "directory")
+            .map(|(_, i)| i.read(cx).text());
+        let pending = match auth::start_sign_in(directory.as_deref()) {
+            Ok(p) => p,
+            Err(e) => {
+                self.error = Some(format!("{e:#}").into());
+                cx.notify();
+                return;
+            }
+        };
+        self.error = None;
+        cx.open_url(&pending.url);
+        let task = spawn_io(cx, pending.finish(auth::http()));
+        self.signing_in = Some(cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| {
+                this.signing_in = None;
+                match result {
+                    Ok(signed_in) => this.save_sign_in(signed_in, cx),
+                    Err(e) => this.error = Some(format!("{e:#}").into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
+    fn save_sign_in(&mut self, signed_in: SignedIn, cx: &mut Context<Self>) {
+        let typed = self.name.read(cx).text().trim().to_string();
+        let directory = self
+            .fields
+            .iter()
+            .find(|(f, _)| f.key == "directory")
+            .map(|(_, i)| i.read(cx).text().trim().to_string())
+            .unwrap_or_default();
+        let name = if typed.is_empty() {
+            format!("Azure · {}", signed_in.username)
+        } else {
+            typed
+        };
+        let mut connection = Connection::new(
+            name,
+            BackendKind::AzureAccount,
+            [
+                ("username", signed_in.username.as_str()),
+                ("home_tenant", signed_in.home_tenant.as_str()),
+                ("directory", directory.as_str()),
+            ]
+            .into_iter()
+            .filter(|(_, v)| !v.is_empty()),
+        );
+        if let Some((id, _)) = self.editing {
+            connection.id = id;
+        }
+        cx.emit(FormEvent::Saved {
+            connection,
+            secrets: vec![(auth::REFRESH_TOKEN, signed_in.refresh_token)],
+        });
+    }
+
     fn save(&mut self, cx: &mut Context<Self>) {
+        if self.is_sign_in() {
+            self.sign_in(cx);
+            return;
+        }
         let name = self.name.read(cx).text().trim().to_string();
         if name.is_empty() {
             self.error = Some("Name is required".into());
@@ -240,6 +333,24 @@ impl ConnectionForm {
         cx.notify();
     }
 
+    /// What signing in does, under the Name field.
+    fn render_sign_in_note(&self) -> impl IntoElement {
+        let text = if self.signing_in.is_some() {
+            "Finish signing in in your browser, then come back here. Cancel stops waiting."
+        } else {
+            "Your browser opens Microsoft's sign-in page. Afterwards Anjarai lists every \
+             subscription, storage account and container you can reach. Your sign-in is \
+             kept in the Keychain; Anjarai never sees your password.\n\n\
+             Personal Microsoft account (Outlook, Hotmail, Gmail…)? Enter your Azure \
+             directory below. It's in the Azure portal under Microsoft Entra ID › \
+             Overview › Primary domain."
+        };
+        div()
+            .text_size(px(12.))
+            .text_color(theme::subtext())
+            .child(text)
+    }
+
     fn labeled(label: impl Into<SharedString>, input: impl IntoElement) -> impl IntoElement {
         div()
             .flex()
@@ -283,7 +394,15 @@ impl Render for ConnectionForm {
                 "New connection"
             }))
             .child(Self::labeled("Backend", self.picker.clone()))
-            .child(Self::labeled("Name", self.name.clone()))
+            .child(Self::labeled(
+                if self.is_sign_in() {
+                    "Name · optional"
+                } else {
+                    "Name"
+                },
+                self.name.clone(),
+            ))
+            .when(self.is_sign_in(), |el| el.child(self.render_sign_in_note()))
             .children(self.fields.iter().enumerate().map(|(ix, (field, input))| {
                 let row = div()
                     .flex()
@@ -327,7 +446,12 @@ impl Render for ConnectionForm {
                     ))
                     .child(primary_button(
                         "save",
-                        "Save",
+                        match (self.is_sign_in(), self.signing_in.is_some()) {
+                            (true, true) => "Waiting for your browser…",
+                            (true, false) if self.editing.is_some() => "Sign in again",
+                            (true, false) => "Sign in with Microsoft",
+                            (false, _) => "Save",
+                        },
                         cx.listener(|this, _, _, cx| this.save(cx)),
                     )),
             )

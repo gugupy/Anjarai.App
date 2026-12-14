@@ -228,11 +228,11 @@ impl Workspace {
         };
         let (title, subtitle): (SharedString, SharedString) =
             (conn.name.clone().into(), conn.subtitle().into());
-        match storage::build_operator(conn) {
-            Ok(op) => {
+        match storage::open(conn) {
+            Ok(source) => {
                 self.error = None;
                 self.active = Some(id);
-                let browser = cx.new(|cx| Browser::new(op, path, title, subtitle, window, cx));
+                let browser = cx.new(|cx| Browser::new(source, path, title, subtitle, window, cx));
                 let sub = cx.subscribe(&browser, move |this, _, event: &BrowserEvent, cx| {
                     let BrowserEvent::Navigated(path) = event;
                     config::record_recent(&mut this.recent, id, path, now_unix());

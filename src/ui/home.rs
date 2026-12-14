@@ -446,12 +446,13 @@ fn backends_grid(cx: &mut Context<Workspace>) -> AnyElement {
                         .text_color(theme::subtext())
                         .child(kind.description()),
                 )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(theme::blue())
-                        .child("Add connection →"),
-                )
+                .child(div().text_size(px(12.)).text_color(theme::blue()).child(
+                    if kind == BackendKind::AzureAccount {
+                        "Sign in with Microsoft →"
+                    } else {
+                        "Add connection →"
+                    },
+                ))
         }))
         .into_any_element()
 }

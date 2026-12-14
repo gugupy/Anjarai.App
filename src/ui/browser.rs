@@ -10,7 +10,6 @@ use gpui::{
     MouseButton, PathPromptOptions, PromptLevel, ScrollStrategy, SharedString, Subscription,
     UniformListScrollHandle, Window, actions, div, img, prelude::*, px, uniform_list,
 };
-use opendal::Operator;
 
 use super::text_input::{InputEvent, TextInput};
 use super::{
@@ -18,6 +17,8 @@ use super::{
     kind_label, now_unix, theme, tool_button,
 };
 use crate::runtime::spawn_io;
+use crate::storage::Source;
+use crate::storage::azure::session::DataAccessDenied;
 use crate::storage::ops::{self, Details, Item};
 
 /// Widths of the metadata columns in the file list.
@@ -65,7 +66,7 @@ enum Status {
 }
 
 pub struct Browser {
-    op: Operator,
+    source: Source,
     /// Connection name, shown for the root folder and at the start of the path bar.
     title: SharedString,
     /// Connection details (bucket, endpoint…), shown under the toolbar title.
@@ -84,6 +85,8 @@ pub struct Browser {
     details: Option<Details>,
     loading: bool,
     list_error: Option<String>,
+    /// The listing failed for lack of an Azure data role; offer the account key.
+    offer_account_key: bool,
     status: Option<Status>,
     /// Bumped on every navigation; results from older generations are dropped.
     generation: u64,
@@ -107,9 +110,9 @@ impl Focusable for Browser {
 }
 
 impl Browser {
-    /// Open `op` at `start` (`""` for the root, otherwise a folder path ending in `/`).
+    /// Open `source` at `start` (`""` for the root, otherwise a folder path ending in `/`).
     pub fn new(
-        op: Operator,
+        source: Source,
         start: String,
         title: SharedString,
         subtitle: SharedString,
@@ -144,7 +147,7 @@ impl Browser {
             }),
         ];
         let mut this = Self {
-            op,
+            source,
             title,
             subtitle,
             cwd: String::new(),
@@ -157,6 +160,7 @@ impl Browser {
             details: None,
             loading: false,
             list_error: None,
+            offer_account_key: false,
             status: None,
             generation: 0,
             busy: false,
@@ -179,11 +183,12 @@ impl Browser {
         self.selected = None;
         self.details = None;
         self.list_error = None;
+        self.offer_account_key = false;
         self.loading = true;
         cx.notify();
 
-        let op = self.op.clone();
-        let task = spawn_io(cx, async move { ops::list(&op, &path).await });
+        let source = self.source.clone();
+        let task = spawn_io(cx, async move { source.list(&path).await });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
@@ -197,7 +202,10 @@ impl Browser {
                         this.visible = filter_items(&this.items, &this.filter_text);
                         cx.emit(BrowserEvent::Navigated(this.cwd.clone()));
                     }
-                    Err(e) => this.list_error = Some(format!("{e:#}")),
+                    Err(e) => {
+                        this.offer_account_key = e.downcast_ref::<DataAccessDenied>().is_some();
+                        this.list_error = Some(format!("{e:#}"));
+                    }
                 }
                 cx.notify();
             })
@@ -229,8 +237,8 @@ impl Browser {
 
         let generation = self.generation;
         let path = item.path.clone();
-        let op = self.op.clone();
-        let task = spawn_io(cx, async move { ops::stat(&op, &path).await });
+        let source = self.source.clone();
+        let task = spawn_io(cx, async move { source.stat(&path).await });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
@@ -274,7 +282,7 @@ impl Browser {
             .or_else(dirs::home_dir)
             .unwrap_or_else(|| PathBuf::from("."));
         let picked = cx.prompt_for_new_path(&dir, Some(&item.name));
-        let op = self.op.clone();
+        let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(dest))) = picked.await else {
                 return;
@@ -283,10 +291,11 @@ impl Browser {
             let task = cx.update(|cx| {
                 let (path, dest) = (item.path.clone(), dest.clone());
                 spawn_io(cx, async move {
-                    ops::download(&op, &path, &dest, |n| {
-                        let _ = tx.unbounded_send(n);
-                    })
-                    .await
+                    source
+                        .download(&path, &dest, |n| {
+                            let _ = tx.unbounded_send(n);
+                        })
+                        .await
                 })
             });
             this.update(cx, |this, cx| {
@@ -325,7 +334,7 @@ impl Browser {
             multiple: true,
             prompt: Some("Upload".into()),
         });
-        let op = self.op.clone();
+        let source = self.source.clone();
         let cwd = self.cwd.clone();
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else {
@@ -345,13 +354,14 @@ impl Browser {
                     .unwrap_or_default();
                 let dest = format!("{cwd}{name}");
                 let (tx, mut rx) = mpsc::unbounded::<u64>();
-                let op = op.clone();
+                let source = source.clone();
                 let task = cx.update(|cx| {
                     spawn_io(cx, async move {
-                        ops::upload(&op, &src, &dest, |n| {
-                            let _ = tx.unbounded_send(n);
-                        })
-                        .await
+                        source
+                            .upload(&src, &dest, |n| {
+                                let _ = tx.unbounded_send(n);
+                            })
+                            .await
                     })
                 });
                 while let Some(n) = rx.next().await {
@@ -396,13 +406,13 @@ impl Browser {
             &["Delete", "Cancel"],
             cx,
         );
-        let op = self.op.clone();
+        let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             if answer.await != Ok(0) {
                 return;
             }
             let path = item.path.clone();
-            let task = cx.update(|cx| spawn_io(cx, async move { ops::delete(&op, &path).await }));
+            let task = cx.update(|cx| spawn_io(cx, async move { source.delete(&path).await }));
             let result = task.await;
             this.update(cx, |this, cx| {
                 let status = match result {
@@ -445,9 +455,9 @@ impl Browser {
     }
 
     fn create_folder(&mut self, name: String, cx: &mut Context<Self>) {
-        let op = self.op.clone();
+        let source = self.source.clone();
         let cwd = self.cwd.clone();
-        let task = spawn_io(cx, async move { ops::create_dir(&op, &cwd, &name).await });
+        let task = spawn_io(cx, async move { source.create_dir(&cwd, &name).await });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
@@ -526,17 +536,19 @@ impl Browser {
     }
 
     fn on_delete(&mut self, _: &DeleteSelected, window: &mut Window, cx: &mut Context<Self>) {
-        if self.selected.is_some() {
+        if self.selected.is_some() && self.writable() {
             self.delete(window, cx);
         }
     }
 
     fn on_new_folder(&mut self, _: &NewFolder, window: &mut Window, cx: &mut Context<Self>) {
-        self.start_new_folder(window, cx);
+        if self.writable() {
+            self.start_new_folder(window, cx);
+        }
     }
 
     fn on_upload(&mut self, _: &Upload, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.busy {
+        if !self.busy && self.writable() {
             self.upload(cx);
         }
     }
@@ -545,6 +557,43 @@ impl Browser {
         if !self.busy {
             self.download(cx);
         }
+    }
+
+    /// Whether files can be added or removed in the current folder (not at
+    /// the Azure levels above containers).
+    fn writable(&self) -> bool {
+        self.source.writable(&self.cwd)
+    }
+
+    /// Switch the current Azure storage account to its access key, then retry.
+    fn use_account_key(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.source.azure().cloned() else {
+            return;
+        };
+        let cwd = self.cwd.clone();
+        self.loading = true;
+        self.list_error = None;
+        self.offer_account_key = false;
+        cx.notify();
+        let task = spawn_io(cx, async move { session.use_account_key(&cwd).await });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| match result {
+                Ok(()) => {
+                    this.status = Some(Status::Info(
+                        "Using the account key for this storage account".into(),
+                    ));
+                    this.refresh(cx);
+                }
+                Err(e) => {
+                    this.loading = false;
+                    this.list_error = Some(format!("Couldn't get the account key: {e:#}"));
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     // ---- rendering ----
@@ -556,7 +605,8 @@ impl Browser {
         for seg in self.cwd.split('/').filter(|s| !s.is_empty()) {
             acc.push_str(seg);
             acc.push('/');
-            crumbs.push((seg.to_string().into(), acc.clone()));
+            let label = self.source.label(&acc).unwrap_or_else(|| seg.to_string());
+            crumbs.push((label.into(), acc.clone()));
         }
         crumbs
     }
@@ -616,6 +666,7 @@ impl Browser {
         let has_sel = self.selected.is_some();
         let file_sel = self.selected_item().is_some_and(|i| !i.is_dir);
         let idle = !self.busy;
+        let writable = self.writable();
         let folder_name = self
             .crumbs()
             .pop()
@@ -672,13 +723,13 @@ impl Browser {
             .child(tool_button(
                 "mkdir",
                 "New Folder",
-                true,
+                writable,
                 cx.listener(|this, _, window, cx| this.start_new_folder(window, cx)),
             ))
             .child(tool_button(
                 "upload",
                 "Upload",
-                idle,
+                idle && writable,
                 cx.listener(|this, _, _, cx| this.upload(cx)),
             ))
             .child(tool_button(
@@ -690,7 +741,7 @@ impl Browser {
             .child(tool_button(
                 "delete",
                 "Delete",
-                has_sel,
+                has_sel && writable,
                 cx.listener(|this, _, window, cx| this.delete(window, cx)),
             ))
             .child(icon_tool_button(
@@ -721,8 +772,19 @@ impl Browser {
         } else if let Some(err) = &self.list_error {
             div()
                 .p_4()
-                .text_color(theme::red())
-                .child(err.clone())
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_3()
+                .child(div().text_color(theme::red()).child(err.clone()))
+                .when(self.offer_account_key, |d| {
+                    d.child(super::button(
+                        "use-key",
+                        "Use account key instead",
+                        true,
+                        cx.listener(|this, _, _, cx| this.use_account_key(cx)),
+                    ))
+                })
                 .into_any_element()
         } else if self.items.is_empty() {
             div()
@@ -794,8 +856,11 @@ impl Browser {
                                         .child(item.size.map(format_size).unwrap_or_default()),
                                 )
                                 .child(
-                                    meta_cell(KIND_W, row.meta)
-                                        .child(kind_label(&item.name, item.is_dir)),
+                                    meta_cell(KIND_W, row.meta).child(
+                                        item.kind
+                                            .map(str::to_string)
+                                            .unwrap_or_else(|| kind_label(&item.name, item.is_dir)),
+                                    ),
                                 )
                                 .child(
                                     meta_cell(MODIFIED_W, row.meta).child(
@@ -874,13 +939,16 @@ impl Browser {
                 .flex_col()
                 .gap_3()
                 .child(row("Name", item.name.clone()))
-                .child(row("Path", format!("/{}", d.path)))
+                // Azure subscriptions etc. have ids for paths; not worth showing.
+                .when(item.kind.is_none(), |el| {
+                    el.child(row("Path", format!("/{}", d.path)))
+                })
                 .child(row(
                     "Type",
-                    if d.is_dir {
-                        "Folder".into()
-                    } else {
-                        "File".into()
+                    match item.kind {
+                        Some(kind) => kind.into(),
+                        None if d.is_dir => "Folder".into(),
+                        None => "File".into(),
                     },
                 ))
                 .when(!d.is_dir, |el| el.child(row("Size", format_size(d.size))))
@@ -1082,6 +1150,7 @@ mod tests {
             is_dir: name.ends_with('/'),
             size,
             modified: None,
+            kind: None,
         }
     }
 
