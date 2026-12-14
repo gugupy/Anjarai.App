@@ -113,6 +113,21 @@ image and publishes it as a GitHub Release:
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
+**Betas.** Give the version a suffix, in `Cargo.toml` and the tag alike, and it
+is published as a GitHub pre-release:
+
+```sh
+# Cargo.toml: version = "0.2.0-beta.1"
+git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1
+```
+
+Pre-releases never become GitHub's "latest", so the main download button keeps
+serving the newest stable version. The download page offers a beta separately
+when it is newer than the stable release, or as the main download if there is
+no stable release yet. About shows the full version (`0.2.0-beta.1`); the
+bundle's version fields get the numeric part (`0.2.0`), as macOS requires. The
+workflow stops if the tag and `Cargo.toml` disagree.
+
 The website's download page (`website/download.html`) links to
 `releases/latest/download/Anjarai-macOS.dmg`, so it always serves the newest
 release. To sign and notarize in CI, add the secrets listed at the top of the

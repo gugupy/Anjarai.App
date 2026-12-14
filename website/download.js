@@ -34,21 +34,53 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
   });
 });
 
-// ---------- latest release: version + size under the button ----------
+// ---------- releases: version + size, and a beta if there's a newer one ----------
+// The main button links to releases/latest/download/..., which GitHub resolves
+// to the newest stable release (pre-releases are never "latest"). Betas are
+// GitHub pre-releases, so they are found through the API and offered below.
+// Without the API (offline, rate-limited) the page keeps its static links.
+const ASSET = "Anjarai-macOS.dmg";
+const REQS = "macOS 11 or later · Apple silicon and Intel";
+const $ = (id) => document.getElementById(id);
+const sizeOf = (asset) => `${(asset.size / 1024 / 1024).toFixed(0)} MB`;
+
 (async () => {
-  const meta = document.getElementById("dl-meta");
+  let releases;
   try {
-    const res = await fetch("https://api.github.com/repos/gugupy/Anjarai.App/releases/latest", {
+    const res = await fetch("https://api.github.com/repos/gugupy/Anjarai.App/releases?per_page=20", {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!res.ok) return;
-    const release = await res.json();
-    const dmg = release.assets?.find((a) => a.name === "Anjarai-macOS.dmg");
-    if (!dmg) return;
-    const mb = (dmg.size / 1024 / 1024).toFixed(0);
-    const version = release.tag_name.replace(/^v/, "");
-    meta.textContent = `Version ${version} · ${mb} MB · macOS 11 or later · Apple silicon and Intel`;
+    releases = await res.json();
   } catch {
-    // Offline or rate-limited: keep the static text.
+    return;
+  }
+  // Newest first; only published releases that have the disk image.
+  const withDmg = releases
+    .filter((r) => !r.draft)
+    .map((r) => ({ release: r, asset: r.assets?.find((a) => a.name === ASSET) }))
+    .filter((r) => r.asset);
+  const stable = withDmg.find((r) => !r.release.prerelease);
+  const beta = withDmg.find((r) => r.release.prerelease);
+  const version = (r) => r.release.tag_name.replace(/^v/, "");
+
+  if (stable) {
+    $("dl-meta").textContent = `Version ${version(stable)} · ${sizeOf(stable.asset)} · ${REQS}`;
+  } else if (beta) {
+    // No stable release yet: the beta is the only download, so it's the main button.
+    $("dl-mac").href = beta.asset.browser_download_url;
+    $("dl-mac").lastChild.textContent = " Download beta for macOS";
+    $("dl-meta").textContent = `Beta ${version(beta)} · ${sizeOf(beta.asset)} · ${REQS}`;
+    $("dl-notes").href = beta.release.html_url;
+    return;
+  }
+
+  // Offer the beta only if it is newer than the stable release.
+  if (beta && (!stable || new Date(beta.release.published_at) > new Date(stable.release.published_at))) {
+    $("dl-beta-version").textContent = version(beta);
+    $("dl-beta-btn").href = beta.asset.browser_download_url;
+    $("dl-beta-btn").textContent = `Download beta · ${sizeOf(beta.asset)}`;
+    $("dl-beta-notes").href = beta.release.html_url;
+    $("dl-beta").hidden = false;
   }
 })();

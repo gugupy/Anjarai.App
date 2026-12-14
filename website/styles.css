@@ -304,6 +304,20 @@ code { font-family: var(--mono); font-size: 13px; line-height: 1.7; }
 .dl-links { margin-top: 1.4rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; font-size: 13.5px; color: var(--cross); }
 .dl-links a { color: var(--accent-text); text-decoration: none; }
 .dl-links a:hover { text-decoration: underline; }
+.dl-beta {
+  margin-top: 2.2rem; width: min(100%, 520px); padding: 1.1rem 1.3rem 1.2rem;
+  border: 1px dashed var(--line-strong); border-radius: 6px; background: var(--panel); text-align: left;
+}
+.dl-beta[hidden] { display: none; }
+.dl-beta p { font-size: 13.5px; color: var(--muted); }
+.dl-beta b { color: var(--text); font-weight: 500; }
+.dl-badge {
+  display: inline-block; margin-bottom: .5rem; padding: .1rem .5rem; border-radius: 999px;
+  border: 1px solid rgb(244 169 64 / .5); color: var(--accent-text); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+}
+.dl-beta-actions { display: flex; align-items: center; gap: 1rem; margin-top: .9rem; }
+.dl-beta-actions a:not(.btn) { color: var(--accent-text); text-decoration: none; font-size: 13px; }
+.dl-beta-actions a:not(.btn):hover { text-decoration: underline; }
 .steps { list-style: none; padding: 0; counter-reset: step; }
 .steps .cell { counter-increment: step; }
 .steps .cell::before {

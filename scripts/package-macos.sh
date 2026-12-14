@@ -18,6 +18,9 @@ cd "$root"
 name="Anjarai"
 bin="anjarai"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+# macOS wants plain numbers in the bundle version: 0.2.0-beta.1 -> 0.2.0.
+# The full version (with -beta.N) still shows in About, which reads Cargo's.
+bundle_version="${version%%-*}"
 archs="${ARCHS:-$(rustc -vV | sed -n 's/^host: //p')}"
 dist="$root/dist"
 app="$dist/$name.app"
@@ -51,8 +54,8 @@ set_key() { plutil -replace "$1" -string "$2" "$plist"; }
 set_key CFBundleExecutable "$bin"
 set_key CFBundleIconFile "$name"
 set_key CFBundlePackageType APPL
-set_key CFBundleShortVersionString "$version"
-set_key CFBundleVersion "$version"
+set_key CFBundleShortVersionString "$bundle_version"
+set_key CFBundleVersion "$bundle_version"
 set_key LSMinimumSystemVersion "$MACOSX_DEPLOYMENT_TARGET"
 set_key LSApplicationCategoryType public.app-category.developer-tools
 set_key NSHumanReadableCopyright "anjarai.app"

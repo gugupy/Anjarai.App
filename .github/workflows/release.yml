@@ -1,7 +1,13 @@
 # Builds the macOS disk image and publishes it as a GitHub Release when a
 # version tag is pushed:
 #
-#   git tag v0.1.0 && git push origin v0.1.0
+#   git tag v0.1.0 && git push origin v0.1.0          # release
+#   git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1   # beta
+#
+# A tag with a suffix (-beta.1, -rc.1, ...) is published as a GitHub
+# pre-release. Pre-releases never become "latest", so the main download
+# button keeps serving the newest stable version; the download page offers
+# the beta separately. The tag must match `version` in Cargo.toml.
 #
 # The website's download button points at
 # https://github.com/gugupy/Anjarai.App/releases/latest/download/Anjarai-macOS.dmg,
@@ -30,6 +36,15 @@ jobs:
       HAS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check the tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match Cargo.toml version $version"
+            exit 1
+          fi
 
       - name: Install Rust (Apple silicon + Intel targets)
         run: |
@@ -75,8 +90,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          flags=()
+          case "$GITHUB_REF_NAME" in
+            *-*) flags+=(--prerelease) ;;   # v0.2.0-beta.1, v1.0.0-rc.1, ...
+          esac
           gh release create "$GITHUB_REF_NAME" dist/Anjarai-macOS.dmg \
-            --title "Anjarai ${GITHUB_REF_NAME#v}" --generate-notes
+            --title "Anjarai ${GITHUB_REF_NAME#v}" --generate-notes "${flags[@]}"
 
       # Manual runs (workflow_dispatch) just keep the image as a build artifact.
       - name: Upload artifact
