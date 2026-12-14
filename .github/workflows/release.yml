@@ -31,7 +31,9 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-14
+    # macos-latest is Apple silicon; GitHub moves it to new macOS versions, so
+    # it never hits a retired image (macos-14 was retired in Nov 2026).
+    runs-on: macos-latest
     env:
       HAS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
     steps:
