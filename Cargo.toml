@@ -1,6 +1,6 @@
 [package]
 name = "anjarai"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 edition = "2024"
 description = "Anjarai — browse local folders and cloud storage (S3, GCS, Azure Blob) in one native app"
 homepage = "https://anjarai.app"
