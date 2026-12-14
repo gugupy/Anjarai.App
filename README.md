@@ -90,10 +90,33 @@ In text fields, `Enter` submits and `Esc` cancels.
 cargo run            # builds and starts target/debug/anjarai
 ```
 
-To get a proper macOS app (so the menu bar and Dock say "Anjarai" rather than
-the binary name), bundle it with [cargo-bundle](https://github.com/burtonageo/cargo-bundle):
-`cargo install cargo-bundle && cargo bundle --release`. Bundle metadata
-(`app.anjarai.Anjarai`) is in `Cargo.toml`.
+### Package for macOS
+
+```sh
+scripts/package-macos.sh     # dist/Anjarai.app and dist/Anjarai-macOS.dmg
+ARCHS="aarch64-apple-darwin x86_64-apple-darwin" scripts/package-macos.sh   # universal
+```
+
+The script builds a release binary, puts it in `Anjarai.app` with the icon and
+`assets/macos/Info.plist` (version from `Cargo.toml`), signs it, and makes a
+drag-to-Applications disk image. Without `SIGN_IDENTITY` the app is ad-hoc
+signed, and macOS asks users to approve it once in *Privacy & Security*. With a
+Developer ID (`SIGN_IDENTITY`, plus `APPLE_ID`, `APPLE_TEAM_ID` and
+`APPLE_APP_PASSWORD`) it is signed with the hardened runtime and notarized.
+
+### Release
+
+Push a version tag and `.github/workflows/release.yml` builds a universal disk
+image and publishes it as a GitHub Release:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+The website's download page (`website/download.html`) links to
+`releases/latest/download/Anjarai-macOS.dmg`, so it always serves the newest
+release. To sign and notarize in CI, add the secrets listed at the top of the
+workflow.
 
 The app icon is an *anjarai petti* (spice box) that is also a storage stack: the
 open top holds seven spice cups, one for each kind of storage, and the body is

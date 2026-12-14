@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Anjarai for macOS</title>
+  <meta name="description" content="Download Anjarai, a native explorer for local folders, Amazon S3, Google Cloud Storage and Azure Blob. For macOS 11 or later, Apple silicon and Intel.">
+  <meta name="theme-color" content="#0f0c1c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f8f6fc" media="(prefers-color-scheme: light)">
+  <meta property="og:title" content="Download Anjarai">
+  <meta property="og:description" content="Your local folders and cloud storage, in one box. For macOS.">
+  <meta property="og:image" content="https://anjarai.app/assets/anjarai-detailed.png">
+  <link rel="icon" href="assets/anjarai.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300..500&display=swap" rel="stylesheet">
+  <script>
+    // Apply the saved theme before first paint, so there is no flash.
+    (function () {
+      var mode = "system";
+      try { mode = localStorage.getItem("anjarai-theme") || "system"; } catch (e) {}
+      var dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.documentElement.dataset.mode = mode;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="frame nav-inner">
+      <a class="brand" href="./" aria-label="Anjarai home">
+        <img src="assets/anjarai.svg" alt="" width="30" height="30">
+        <span>Anjarai</span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="./#storage">Storage</a>
+        <a href="./#features">Features</a>
+        <a href="./#roadmap">Roadmap</a>
+        <a href="./#name">The name</a>
+      </nav>
+      <div class="theme-switch" role="group" aria-label="Site theme">
+        <button type="button" data-site-theme="system" aria-label="Match system theme" title="System">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 14h5M8 11.5V14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" data-site-theme="light" aria-label="Light theme" title="Light">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" data-site-theme="dark" aria-label="Dark theme" title="Dark">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <a class="btn btn-ghost nav-cta" href="download.html" aria-current="page">Download</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Download -->
+    <section class="band get dl-top" aria-labelledby="dl-title">
+      <div class="frame">
+        <div class="get-inner">
+          <span class="tile tile-lg"><img src="assets/anjarai.svg" alt="" width="88" height="88"></span>
+          <h1 id="dl-title" class="dl-title">Download Anjarai</h1>
+          <p>A native explorer for your local folders, Amazon S3, Google Cloud Storage and Azure Blob. Free, with the source code on GitHub.</p>
+          <a class="btn btn-accent dl-btn" id="dl-mac"
+             href="https://github.com/gugupy/Anjarai.App/releases/latest/download/Anjarai-macOS.dmg">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download for macOS
+          </a>
+          <p class="dl-meta" id="dl-meta">macOS 11 Big Sur or later · Apple silicon and Intel</p>
+          <p class="dl-links">
+            <a href="https://github.com/gugupy/Anjarai.App/releases/latest" id="dl-notes">Release notes</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/gugupy/Anjarai.App/releases">All versions</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/gugupy/Anjarai.App">Source code</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section class="band" id="install" aria-labelledby="install-title">
+      <div class="frame">
+        <div class="section-head">
+          <p class="tag"><img src="assets/anjarai-mono.svg" alt="" width="16" height="13"> Install</p>
+          <h2 id="install-title">Three steps, one time</h2>
+          <p>Anjarai isn't notarized by Apple yet, so macOS asks you to approve it the first time you open it.</p>
+        </div>
+        <ol class="cells cells-3 steps">
+          <li class="cell">
+            <h3>Drag it to Applications</h3>
+            <p>Open <b>Anjarai-macOS.dmg</b> and drag Anjarai onto the Applications folder next to it.</p>
+          </li>
+          <li class="cell">
+            <h3>Approve it once</h3>
+            <p>Open Anjarai. When macOS says it can't verify the app, click <b>Done</b>, then go to <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>
+          </li>
+          <li class="cell">
+            <h3>Add a connection</h3>
+            <p>Pick a folder, an S3 bucket, a Google Cloud bucket or an Azure container. Passwords and keys are kept in your Keychain.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Other platforms -->
+    <section class="band get" id="source" aria-labelledby="source-title">
+      <div class="frame">
+        <div class="get-inner">
+          <h2 id="source-title">Linux, Windows, or build it yourself</h2>
+          <p>There are no ready-made builds for Linux and Windows yet. You can build Anjarai from source with a recent Rust toolchain; it's developed and tested on macOS.</p>
+          <div class="terminal">
+            <div class="terminal-bar"><span>Terminal</span><button type="button" class="btn btn-ghost btn-sm" data-copy="cmds">Copy</button></div>
+<pre id="cmds"><code>git clone https://github.com/gugupy/Anjarai.App.git
+cd Anjarai.App
+cargo run --release
+
+<span class="c"># macOS: your own Anjarai.app and .dmg in dist/</span>
+scripts/package-macos.sh</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="band foot">
+    <div class="frame foot-inner">
+      <div class="foot-brand">
+        <img src="assets/anjarai.svg" alt="" width="32" height="32">
+        <p><b>Anjarai</b><br>Your local folders and cloud storage, in one box.</p>
+      </div>
+      <nav aria-label="Footer">
+        <p class="foot-head">Product</p>
+        <a href="./#storage">Storage</a><a href="./#features">Features</a><a href="./#roadmap">Roadmap</a><a href="download.html">Download</a>
+      </nav>
+      <nav aria-label="Built with">
+        <p class="foot-head">Built with</p>
+        <a href="https://opendal.apache.org/">Apache OpenDAL</a><a href="https://www.gpui.rs/">GPUI</a><a href="https://www.rust-lang.org/">Rust</a>
+      </nav>
+    </div>
+    <div class="frame foot-base"><span>anjarai.app</span><span>Made with a spice box nearby.</span></div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>
