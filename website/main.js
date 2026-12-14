@@ -165,7 +165,7 @@ const CONNECTIONS = [
   },
 ];
 
-const state = { conn: 0, path: [], selected: -1, status: null };
+const state = { conn: 0, path: [], selected: -1, status: null, filter: "" };
 const $ = (id) => document.getElementById(id);
 
 // format_size() from src/ui/mod.rs
@@ -216,11 +216,17 @@ function kindLabel(name, isDir) {
   return hit ? hit[0] : `${ext.toUpperCase()} file`;
 }
 
-function currentEntries() {
+// Everything in the open folder: folders first, then by name, as in the app.
+function allEntries() {
   let entries = CONNECTIONS[state.conn].tree;
   for (const name of state.path) entries = entries.find((e) => e.name === name).children;
-  // folders first, then by name, as in the app
   return [...entries].sort((a, b) => (!!b.children - !!a.children) || a.name.localeCompare(b.name));
+}
+// The rows shown: filter_items() from src/ui/browser.rs, a case-insensitive
+// substring match on the name, surrounding spaces ignored.
+function currentEntries() {
+  const q = state.filter.trim().toLowerCase();
+  return q ? allEntries().filter((e) => e.name.toLowerCase().includes(q)) : allEntries();
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -292,7 +298,7 @@ function renderFiles() {
       el("span", { class: "meta size" }, e.children ? "" : formatSize(e.size)),
       el("span", { class: "meta kind" }, kindLabel(e.name, !!e.children)),
       el("span", { class: "meta modified" }, e.modified ? formatModified(e.modified) : "")))
-    : [el("p", { class: "app-empty" }, "This folder is empty")]));
+    : [el("p", { class: "app-empty" }, allEntries().length ? `No items match “${state.filter.trim()}”` : "This folder is empty")]));
   renderToolbar();
   renderDetails();
   renderStatus();
@@ -328,13 +334,18 @@ function folderSummary(entries) {
 function renderStatus() {
   const s = $("status");
   s.classList.toggle("is-info", !!state.status);
-  s.textContent = state.status ?? folderSummary(currentEntries());
+  const n = allEntries().length;
+  s.textContent = state.status
+    ?? (state.filter.trim() ? `Showing ${currentEntries().length} of ${n} ${n === 1 ? "item" : "items"}` : folderSummary(currentEntries()));
 }
 function setStatus(text) { state.status = text; renderStatus(); }
 
 function render() { renderConnections(); renderCrumbs(); renderFiles(); }
-function openConnection(i) { state.conn = i; state.path = []; state.selected = -1; state.status = null; render(); }
-function go(path) { state.path = path; state.selected = -1; state.status = null; renderCrumbs(); renderFiles(); }
+// A filter belongs to the folder it was typed in, so moving clears it.
+function clearFilter() { state.filter = ""; $("tb-filter").value = ""; }
+function openConnection(i) { state.conn = i; state.path = []; state.selected = -1; state.status = null; clearFilter(); render(); }
+function go(path) { state.path = path; state.selected = -1; state.status = null; clearFilter(); renderCrumbs(); renderFiles(); }
+function setFilter(text) { state.filter = text; state.selected = -1; state.status = null; renderFiles(); }
 function select(i) {
   state.selected = i;
   document.querySelectorAll(".app-row").forEach((r, j) => r.setAttribute("aria-selected", String(j === i)));
@@ -354,6 +365,18 @@ $("tb-upload").addEventListener("click", () => setStatus("In the app, this opens
 $("tb-download").addEventListener("click", () => open(state.selected));
 $("tb-mkdir").addEventListener("click", () => setStatus("In the app, this asks for a folder name."));
 $("tb-delete").addEventListener("click", () => setStatus("In the app, this asks before deleting."));
+
+// the filter field: live as you type; arrows move the selection, Enter goes
+// to the list (on the first match), Esc clears
+const filterInput = $("tb-filter");
+filterInput.addEventListener("input", () => setFilter(filterInput.value));
+filterInput.addEventListener("keydown", (e) => {
+  const n = currentEntries().length;
+  if (e.key === "Escape") { e.preventDefault(); clearFilter(); setFilter(""); $("files").focus(); }
+  else if (e.key === "Enter") { e.preventDefault(); if (state.selected < 0 && n) select(0); $("files").focus(); }
+  else if (e.key === "ArrowDown") { e.preventDefault(); if (n) select(Math.min(n - 1, state.selected + 1)); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); if (n) select(Math.max(0, state.selected - 1)); }
+});
 
 // keyboard, as in the app: arrows select, Enter opens, Backspace or ⌘↑ goes up
 const list = $("files");
@@ -557,9 +580,27 @@ async function playDemo() {
     select(rowIndex("q4-report.pdf"));
     await wait(1500);
 
+    // filter a folder as you type
     await click(connNamed("prod-assets"));
     openConnection(0);
-    await wait(2500);
+    await wait(500);
+    await click(rowNamed("invoices"), { double: true });
+    open(rowIndex("invoices"));
+    await wait(500);
+    await click(filterInput);
+    for (const ch of "acme") {
+      filterInput.value += ch;
+      setFilter(filterInput.value);
+      await wait(180);
+    }
+    await wait(1800);
+    clearFilter();
+    setFilter("");
+    await wait(600);
+
+    await click(connNamed("prod-assets"));
+    openConnection(0);
+    await wait(2000);
   }
 }
 const selectedSize = () => currentEntries()[state.selected]?.size ?? 0;

@@ -77,6 +77,8 @@ pub struct TextInput {
     is_selecting: bool,
     /// Render content as bullets and block copy/cut (for secrets).
     masked: bool,
+    /// Smaller box and text, for toolbars.
+    compact: bool,
 }
 
 const BULLET: &str = "•";
@@ -95,7 +97,14 @@ impl TextInput {
             scroll_x: px(0.),
             is_selecting: false,
             masked: false,
+            compact: false,
         }
+    }
+
+    /// A smaller field (26px tall, 13px text) that fits in a toolbar.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
     }
 
     pub fn masked(mut self) -> Self {
@@ -780,17 +789,21 @@ impl Render for TextInput {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .w_full()
-            .line_height(px(20.))
-            .text_size(px(14.))
+            .line_height(px(if self.compact { 18. } else { 20. }))
+            .text_size(px(if self.compact { 13. } else { 14. }))
             .text_color(theme::text())
             .child(
                 div()
-                    .h(px(20. + 6. * 2.))
+                    .h(px(if self.compact {
+                        18. + 4. * 2.
+                    } else {
+                        20. + 6. * 2.
+                    }))
                     .w_full()
                     .min_w_0()
                     .overflow_hidden()
                     .px(px(8.))
-                    .py(px(6.))
+                    .py(px(if self.compact { 4. } else { 6. }))
                     .rounded_md()
                     .border_1()
                     .border_color(if self.focus_handle.is_focused(window) {

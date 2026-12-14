@@ -88,7 +88,8 @@ impl BackendKind {
         }
     }
 
-    /// Small glyph used on cards and badges.
+    /// Emoji for the backend. The UI uses native macOS icons instead
+    /// (`ui::backend_icon`) and falls back to this on other systems.
     pub fn icon(self) -> &'static str {
         match self {
             BackendKind::Fs => "🗂",

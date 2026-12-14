@@ -7,7 +7,7 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::{
     App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyBinding,
-    PathPromptOptions, PromptLevel, ScrollStrategy, SharedString, Subscription,
+    MouseButton, PathPromptOptions, PromptLevel, ScrollStrategy, SharedString, Subscription,
     UniformListScrollHandle, Window, actions, div, img, prelude::*, px, uniform_list,
 };
 use opendal::Operator;
@@ -36,7 +36,8 @@ actions!(
         DeleteSelected,
         NewFolder,
         Upload,
-        Download
+        Download,
+        FocusFilter
     ]
 );
 
@@ -53,6 +54,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-n", NewFolder, ctx),
         KeyBinding::new("cmd-u", Upload, ctx),
         KeyBinding::new("cmd-d", Download, ctx),
+        KeyBinding::new("cmd-f", FocusFilter, ctx),
     ]);
 }
 
@@ -70,6 +72,14 @@ pub struct Browser {
     subtitle: SharedString,
     cwd: String,
     items: Vec<Item>,
+    /// Indices into `items` of the rows shown: all of them, or those whose
+    /// name matches the filter. The list is drawn from this.
+    visible: Vec<usize>,
+    /// Filter field in the toolbar, and its text as last applied.
+    filter: Entity<TextInput>,
+    filter_text: String,
+    _filter_subs: [Subscription; 2],
+    /// Index into `items` (not into `visible`).
     selected: Option<usize>,
     details: Option<Details>,
     loading: bool,
@@ -103,14 +113,46 @@ impl Browser {
         start: String,
         title: SharedString,
         subtitle: SharedString,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let filter = cx.new(|cx| TextInput::new("Filter", cx).compact());
+        let filter_subs = [
+            // Re-filter when the text changes (not on every cursor move).
+            cx.observe(&filter, |this, filter, cx| {
+                let text = filter.read(cx).text();
+                if text != this.filter_text {
+                    this.filter_text = text;
+                    this.apply_filter(cx);
+                }
+            }),
+            cx.subscribe_in(&filter, window, |this, _, event, window, cx| match event {
+                // Enter: go to the list, on the first match if nothing is selected.
+                InputEvent::Submit => {
+                    if this.selected.is_none()
+                        && let Some(&first) = this.visible.first()
+                    {
+                        this.select(first, cx);
+                    }
+                    window.focus(&this.focus_handle, cx);
+                }
+                // Esc: clear the filter and go back to the list.
+                InputEvent::Cancel => {
+                    this.clear_filter(cx);
+                    window.focus(&this.focus_handle, cx);
+                }
+            }),
+        ];
         let mut this = Self {
             op,
             title,
             subtitle,
             cwd: String::new(),
             items: Vec::new(),
+            visible: Vec::new(),
+            filter,
+            filter_text: String::new(),
+            _filter_subs: filter_subs,
             selected: None,
             details: None,
             loading: false,
@@ -131,6 +173,9 @@ impl Browser {
         let generation = self.generation;
         self.cwd = path.clone();
         self.items.clear();
+        self.visible.clear();
+        // A filter belongs to the folder it was typed in.
+        self.clear_filter(cx);
         self.selected = None;
         self.details = None;
         self.list_error = None;
@@ -149,6 +194,7 @@ impl Browser {
                 match result {
                     Ok(items) => {
                         this.items = items;
+                        this.visible = filter_items(&this.items, &this.filter_text);
                         cx.emit(BrowserEvent::Navigated(this.cwd.clone()));
                     }
                     Err(e) => this.list_error = Some(format!("{e:#}")),
@@ -176,7 +222,9 @@ impl Browser {
         };
         self.selected = Some(ix);
         self.details = None;
-        self.scroll.scroll_to_item(ix, ScrollStrategy::Center);
+        if let Some(row) = self.visible.iter().position(|&i| i == ix) {
+            self.scroll.scroll_to_item(row, ScrollStrategy::Center);
+        }
         cx.notify();
 
         let generation = self.generation;
@@ -416,18 +464,50 @@ impl Browser {
         .detach();
     }
 
+    // ---- filter ----
+
+    /// Recompute the visible rows; drop the selection if it was filtered out.
+    fn apply_filter(&mut self, cx: &mut Context<Self>) {
+        self.visible = filter_items(&self.items, &self.filter_text);
+        if self.selected.is_some_and(|ix| !self.visible.contains(&ix)) {
+            self.selected = None;
+            self.details = None;
+        }
+        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        cx.notify();
+    }
+
+    fn clear_filter(&mut self, cx: &mut Context<Self>) {
+        if !self.filter_text.is_empty() {
+            self.filter_text.clear();
+            self.filter.update(cx, |f, cx| f.set_text("", cx));
+            self.apply_filter(cx);
+        }
+    }
+
+    fn focus_filter(&mut self, _: &FocusFilter, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.filter.focus_handle(cx);
+        window.focus(&handle, cx);
+    }
+
     // ---- keyboard actions ----
 
+    /// Position of the selection among the visible rows.
+    fn selected_row(&self) -> Option<usize> {
+        let ix = self.selected?;
+        self.visible.iter().position(|&i| i == ix)
+    }
+
     fn select_next(&mut self, _: &SelectNext, _: &mut Window, cx: &mut Context<Self>) {
-        let next = self.selected.map_or(0, |i| i + 1);
-        if next < self.items.len() {
-            self.select(next, cx);
+        let next = self.selected_row().map_or(0, |row| row + 1);
+        if let Some(&ix) = self.visible.get(next) {
+            self.select(ix, cx);
         }
     }
 
     fn select_prev(&mut self, _: &SelectPrev, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(i) = self.selected.filter(|i| *i > 0) {
-            self.select(i - 1, cx);
+        if let Some(row) = self.selected_row().filter(|row| *row > 0) {
+            self.select(self.visible[row - 1], cx);
         }
     }
 
@@ -624,6 +704,15 @@ impl Browser {
                 .w(px(28.))
                 .justify_center(),
             )
+            .child(
+                div()
+                    .w(px(180.))
+                    .flex_none()
+                    .ml_1()
+                    // Clicking or selecting text in the field must not drag the window.
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(self.filter.clone()),
+            )
     }
 
     fn render_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -645,10 +734,16 @@ impl Browser {
                 .text_color(theme::overlay0())
                 .child("This folder is empty")
                 .into_any_element()
+        } else if self.visible.is_empty() {
+            div()
+                .p_4()
+                .text_color(theme::overlay0())
+                .child(format!("No items match “{}”", self.filter_text.trim()))
+                .into_any_element()
         } else {
             uniform_list(
                 "entries",
-                self.items.len(),
+                self.visible.len(),
                 cx.processor(|this, range: std::ops::Range<usize>, window, cx| {
                     let now = now_unix();
                     // Like AppKit: the selection is accent-colored while the list
@@ -656,7 +751,8 @@ impl Browser {
                     let emphasized =
                         window.is_window_active() && this.focus_handle.is_focused(window);
                     range
-                        .map(|ix| {
+                        .map(|row_ix| {
+                            let ix = this.visible[row_ix];
                             let item = &this.items[ix];
                             let selected = this.selected == Some(ix);
                             let row = Row::new(selected, emphasized);
@@ -673,7 +769,7 @@ impl Browser {
                                 .rounded(px(5.))
                                 .text_color(row.text)
                                 .when_some(row.bg, |d, bg| d.bg(bg))
-                                .when(row.bg.is_none() && ix % 2 == 1, |d| {
+                                .when(row.bg.is_none() && row_ix % 2 == 1, |d| {
                                     d.bg(theme::row_stripe())
                                 })
                                 .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
@@ -723,7 +819,7 @@ impl Browser {
             .into_any_element()
         };
         let header =
-            (!self.loading && self.list_error.is_none() && !self.items.is_empty()).then(|| {
+            (!self.loading && self.list_error.is_none() && !self.visible.is_empty()).then(|| {
                 let col = |w: f32, label: &'static str| {
                     div().w(px(w)).flex_none().truncate().child(label)
                 };
@@ -815,6 +911,15 @@ impl Browser {
         let (text, color): (SharedString, _) = match &self.status {
             Some(Status::Info(s)) => (s.clone().into(), theme::subtext()),
             Some(Status::Error(s)) => (s.clone().into(), theme::red()),
+            None if !self.filter_text.trim().is_empty() => (
+                format!(
+                    "Showing {} of {}",
+                    self.visible.len(),
+                    count_items(self.items.len())
+                )
+                .into(),
+                theme::overlay0(),
+            ),
             None => (folder_summary(&self.items).into(), theme::overlay0()),
         };
         // Centered, like the status bar under a Finder window.
@@ -848,6 +953,7 @@ impl Render for Browser {
             .on_action(cx.listener(Self::on_new_folder))
             .on_action(cx.listener(Self::on_upload))
             .on_action(cx.listener(Self::on_download))
+            .on_action(cx.listener(Self::focus_filter))
             .flex()
             .flex_col()
             .size_full()
@@ -929,6 +1035,23 @@ fn meta_cell(width: f32, color: gpui::Rgba) -> gpui::Div {
         .text_color(color)
 }
 
+/// Indices of the items whose name contains `query` (case-insensitive,
+/// surrounding spaces ignored). An empty query matches everything.
+fn filter_items(items: &[Item], query: &str) -> Vec<usize> {
+    let query = query.trim().to_lowercase();
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| query.is_empty() || item.name.to_lowercase().contains(&query))
+        .map(|(ix, _)| ix)
+        .collect()
+}
+
+/// "1 item" / "6 items".
+fn count_items(n: usize) -> String {
+    format!("{n} {}", if n == 1 { "item" } else { "items" })
+}
+
 /// Status line for a folder: "6 items · 7.6 MB in 5 files".
 /// The total covers files directly in the folder; subfolders would need a
 /// recursive listing, which can be slow and costly on big buckets.
@@ -953,7 +1076,7 @@ fn folder_summary(items: &[Item]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::folder_summary;
+    use super::{filter_items, folder_summary};
     use crate::storage::ops::Item;
 
     fn item(name: &str, size: Option<u64>) -> Item {
@@ -964,6 +1087,22 @@ mod tests {
             size,
             modified: None,
         }
+    }
+
+    #[test]
+    fn filter() {
+        let items = [
+            item("Reports", None),
+            item("q4-report.pdf", Some(1)),
+            item("photo.webp", Some(2)),
+        ];
+        // empty or blank query: everything, in order
+        assert_eq!(filter_items(&items, ""), [0, 1, 2]);
+        assert_eq!(filter_items(&items, "  "), [0, 1, 2]);
+        // case-insensitive substring, surrounding spaces ignored
+        assert_eq!(filter_items(&items, "REPORT"), [0, 1]);
+        assert_eq!(filter_items(&items, " .webp "), [2]);
+        assert!(filter_items(&items, "zip").is_empty());
     }
 
     #[test]

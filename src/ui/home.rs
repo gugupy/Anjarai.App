@@ -188,7 +188,7 @@ fn detections_card(
                 .py_1p5()
                 .border_t_1()
                 .border_color(theme::surface0())
-                .child(div().w(px(20.)).child(backend.icon()))
+                .child(super::backend_icon(backend, 18.))
                 .child(
                     div()
                         .flex_none()
@@ -326,7 +326,7 @@ fn connections_grid(connections: &[Connection], cx: &mut Context<Workspace>) -> 
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(div().text_xl().child(conn.kind.icon()))
+                        .child(super::backend_icon(conn.kind, 32.))
                         .child(pill(conn.kind.label())),
                 )
                 .child(
@@ -420,7 +420,7 @@ fn backends_grid(cx: &mut Context<Workspace>) -> AnyElement {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(div().text_xl().child(kind.icon()))
+                        .child(super::backend_icon(kind, 24.))
                         .child(
                             div()
                                 .text_size(px(14.))

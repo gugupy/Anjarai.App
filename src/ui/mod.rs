@@ -10,9 +10,45 @@ pub mod workspace;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{
-    App, ClickEvent, Div, ElementId, MouseButton, SharedString, Stateful, Window, div, prelude::*,
-    px,
+    AnyElement, App, ClickEvent, Div, ElementId, MouseButton, SharedString, Stateful, Window, div,
+    img, prelude::*, px,
 };
+
+use crate::storage::BackendKind;
+
+/// The icon for a backend, `size` points square. On macOS it is an SF Symbol
+/// in the accent colour, like Finder's sidebar: a drive for local folders, a
+/// box for S3 buckets, a cloud for Google Cloud Storage, a server rack for
+/// Azure. (Provider logos are licensed for diagrams and docs, not app UI.)
+/// Falls back to the system Computer / Network icons, then to the emoji.
+pub fn backend_icon(kind: BackendKind, size: f32) -> AnyElement {
+    let symbol = match kind {
+        BackendKind::Fs => "internaldrive",
+        BackendKind::S3 => "shippingbox",
+        BackendKind::Gcs => "cloud",
+        BackendKind::Azblob => "server.rack",
+    };
+    let accent = theme::blue();
+    let rgb = [accent.r, accent.g, accent.b].iter().fold(0u32, |acc, c| {
+        (acc << 8) | (c.clamp(0., 1.) * 255.).round() as u32
+    });
+    let icon = crate::system::symbol_icon(symbol, rgb).or_else(|| {
+        crate::system::named_icon(if kind == BackendKind::Fs {
+            "NSComputer"
+        } else {
+            "NSNetwork"
+        })
+    });
+    match icon {
+        Some(icon) => img(icon).size(px(size)).flex_none().into_any_element(),
+        None => div()
+            .w(px(size))
+            .flex_none()
+            .text_size(px(size * 0.8))
+            .child(kind.icon())
+            .into_any_element(),
+    }
+}
 
 /// A native-style push button. Disabled buttons render dimmed and ignore clicks.
 pub fn button(

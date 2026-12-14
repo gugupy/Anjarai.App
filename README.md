@@ -38,6 +38,9 @@ for GCS, and Azure environment credentials for Azure Blob.
 - Secret fields (keys and tokens) are stored in the OS keychain and never
   written to the config file.
 - Folder browsing with a clickable path bar and a fast scrolling list (`uniform_list`).
+- **Filter a folder** by name as you type, from the field at the right of the
+  toolbar (`⌘F`). Matching ignores case; the status bar shows how many items
+  match, and the filter clears when you open another folder.
 - Size, kind and modified time for every file, right in the list. They come from the
   listing itself, so no extra request per file. Kind is worked out from the file extension.
 - A details panel showing size, last modified, content type and ETag.
@@ -59,6 +62,7 @@ for GCS, and Azure environment credentials for Azure Blob.
 | `Enter` | Open folder, or download file |
 | `Backspace` / `⌘↑` | Go up one folder |
 | `⌘R` | Refresh |
+| `⌘F` | Filter the folder by name (`Enter` goes to the list, `Esc` clears) |
 | `⌘⌫` | Delete selected item |
 | `⌘W` / `⌘M` | Close / minimize window |
 | `⌘H` / `⌘⌥H` | Hide Anjarai / hide others |
@@ -335,7 +339,7 @@ e.g. `opendal-service-s3`'s `config.rs`.
 Planned next (also listed on the website under "Room for more"):
 
 - Drag and drop upload, including whole folders.
-- Rename and move in place; quick preview for images and text; filter a folder by name.
+- Rename and move in place; quick preview for images and text; sort by any column.
 - A transfer list to follow, cancel and retry uploads and downloads.
 - Data transforms (ETL): read files from one connection, transform them on the
   way (convert formats such as CSV, JSON and Parquet; filter rows; rename;

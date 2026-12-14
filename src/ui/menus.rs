@@ -3,7 +3,7 @@
 
 use gpui::{App, KeyBinding, Menu, MenuItem, OsAction, SystemMenuType, actions};
 
-use super::browser::{DeleteSelected, Download, GoUp, NewFolder, Refresh, Upload};
+use super::browser::{DeleteSelected, Download, FocusFilter, GoUp, NewFolder, Refresh, Upload};
 use super::text_input::{Copy, Cut, Paste, SelectAll};
 use super::theme::ThemeMode;
 use super::workspace::{
@@ -62,6 +62,7 @@ pub fn set(cx: &mut App, theme: ThemeMode) {
         ]),
         Menu::new("View").items([
             MenuItem::action("Refresh", Refresh),
+            MenuItem::action("Filter", FocusFilter),
             MenuItem::separator(),
             MenuItem::submenu(Menu::new("Appearance").items([
                 MenuItem::action("System", UseSystemTheme).checked(theme == ThemeMode::System),

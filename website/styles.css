@@ -359,6 +359,14 @@ code { font-family: var(--mono); font-size: 13px; line-height: 1.7; }
 .app .app-add { height: 20px; padding: 0 6px; font-size: 14px; }
 .app .app-back { width: 28px; padding: 0; font-size: 22px; line-height: 1; }
 .app .app-refresh { width: 28px; padding: 0; font-size: 15px; }
+/* the toolbar's filter field (TextInput::compact in the app) */
+.app .app-filter {
+  flex: none; width: 180px; height: 26px; margin-left: 4px; padding: 0 8px; border-radius: 6px;
+  border: 1px solid var(--a-s1); background: var(--a-crust); color: var(--a-text); font: inherit; font-size: 13px; outline: none;
+}
+.app .app-filter::placeholder { color: var(--a-ov); }
+.app .app-filter:focus { border-color: var(--a-accent); }
+.app .app-filter::-webkit-search-cancel-button { display: none; }
 
 .app-main { display: flex; flex-direction: column; min-width: 0; }
 .app-toolbar { display: flex; align-items: center; gap: 4px; height: 52px; flex: none; padding: 0 8px; border-bottom: 1px solid var(--a-sep); }
@@ -485,6 +493,7 @@ code { font-family: var(--mono); font-size: 13px; line-height: 1.7; }
   .app-conns { flex: none; display: flex; overflow-x: auto; padding: 0 8px 8px; gap: 4px; }
   .app-conns li { flex: none; max-width: 180px; margin: 0; }
   #tb-mkdir, #tb-delete { display: none; }
+  .app .app-filter { width: 96px; }
   .meta.kind, .meta.modified { display: none; }
 }
 @media (max-width: 480px) {

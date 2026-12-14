@@ -5,8 +5,10 @@
 fn main() {
     println!("cargo:rerun-if-changed=assets/macos/Info.plist");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        let plist =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/macos/Info.plist");
+        // Read the manifest dir when the script runs, not with `env!`: that is
+        // fixed when the script is compiled and goes stale if the project moves.
+        let dir = std::env::var("CARGO_MANIFEST_DIR").expect("set by Cargo");
+        let plist = std::path::Path::new(&dir).join("assets/macos/Info.plist");
         println!(
             "cargo:rustc-link-arg-bins=-Wl,-sectcreate,__TEXT,__info_plist,{}",
             plist.display()

@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::browser::{Browser, BrowserEvent};
 use super::connection_form::{ConnectionForm, FormEvent};
 use super::theme::{self, ThemeMode};
-use super::{TOOLBAR_H, drag_region, home, menus, now_unix, tool_button};
+use super::{TOOLBAR_H, backend_icon, drag_region, home, menus, now_unix, tool_button};
 use crate::brand;
 use crate::storage::config::RecentLocation;
 use crate::storage::detect::{self, Detected};
@@ -233,7 +233,7 @@ impl Workspace {
             Ok(op) => {
                 self.error = None;
                 self.active = Some(id);
-                let browser = cx.new(|cx| Browser::new(op, path, title, subtitle, cx));
+                let browser = cx.new(|cx| Browser::new(op, path, title, subtitle, window, cx));
                 let sub = cx.subscribe(&browser, move |this, _, event: &BrowserEvent, cx| {
                     let BrowserEvent::Navigated(path) = event;
                     config::record_recent(&mut this.recent, id, path, now_unix());
@@ -415,22 +415,12 @@ impl Workspace {
                     .px_2()
                     .children(self.connections.iter().enumerate().map(|(i, conn)| {
                         let id = conn.id;
-                        let icon = if conn.kind == BackendKind::Fs {
-                            crate::system::named_icon("NSComputer")
-                        } else {
-                            crate::system::named_icon("NSNetwork")
-                        };
                         sidebar_row(("conn", i), self.active == Some(id))
                             .group("conn")
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.activate(id, String::new(), window, cx)
                             }))
-                            .child(match icon {
-                                Some(icon) => {
-                                    img(icon).size(px(16.)).flex_none().into_any_element()
-                                }
-                                None => div().w(px(16.)).flex_none().into_any_element(),
-                            })
+                            .child(backend_icon(conn.kind, 16.))
                             .child(div().flex_1().min_w_0().truncate().child(conn.name.clone()))
                             .child(
                                 div()

@@ -94,6 +94,61 @@ pub fn named_icon(_name: &'static str) -> Option<Arc<gpui::Image>> {
     None
 }
 
+/// A rendered icon, or `None` if the system couldn't provide it.
+#[cfg(target_os = "macos")]
+type CachedImage = Option<Arc<gpui::Image>>;
+
+/// An SF Symbol (e.g. `"cloud"`) drawn in `rgb` (0xRRGGBB) with hierarchical
+/// shading, as in Finder's sidebar. Cached per symbol and colour.
+#[cfg(target_os = "macos")]
+pub fn symbol_icon(name: &'static str, rgb: u32) -> Option<Arc<gpui::Image>> {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    thread_local! {
+        static CACHE: RefCell<HashMap<(&'static str, u32), CachedImage>> = RefCell::default();
+    }
+    CACHE.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry((name, rgb))
+            .or_insert_with(|| {
+                use objc2_app_kit::{
+                    NSColor, NSFontWeightRegular, NSImage, NSImageSymbolConfiguration,
+                };
+                use objc2_foundation::NSString;
+
+                let symbol = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                    &NSString::from_str(name),
+                    None,
+                )?;
+                let channel = |shift: u32| f64::from((rgb >> shift) & 0xff) / 255.;
+                let color = NSColor::colorWithSRGBRed_green_blue_alpha(
+                    channel(16),
+                    channel(8),
+                    channel(0),
+                    1.,
+                );
+                // SAFETY: reading an AppKit constant.
+                let weight = unsafe { NSFontWeightRegular };
+                let config =
+                    NSImageSymbolConfiguration::configurationWithPointSize_weight(48., weight)
+                        .configurationByApplyingConfiguration(
+                            &NSImageSymbolConfiguration::configurationWithHierarchicalColor(&color),
+                        );
+                let image = symbol.imageWithSymbolConfiguration(&config)?;
+                render_png(&image, 64)
+                    .map(|png| Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, png)))
+            })
+            .clone()
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn symbol_icon(_name: &'static str, _rgb: u32) -> Option<Arc<gpui::Image>> {
+    None
+}
+
 /// Draw an `NSImage` into a `px`×`px` RGBA bitmap and encode it as PNG.
 #[cfg(target_os = "macos")]
 fn render_png(image: &objc2_app_kit::NSImage, px: isize) -> Option<Vec<u8>> {
@@ -123,8 +178,20 @@ fn render_png(image: &objc2_app_kit::NSImage, px: isize) -> Option<Vec<u8>> {
     let ctx = NSGraphicsContext::graphicsContextWithBitmapImageRep(&rep)?;
     let previous = NSGraphicsContext::currentContext();
     NSGraphicsContext::setCurrentContext(Some(&ctx));
+    // Fit the image inside the square, keeping its proportions (symbols are
+    // rarely square), and centre it.
     let side = px as f64;
-    image.drawInRect(NSRect::new(NSPoint::new(0., 0.), NSSize::new(side, side)));
+    let size = image.size();
+    let scale = if size.width > 0. && size.height > 0. {
+        (side / size.width).min(side / size.height)
+    } else {
+        1.
+    };
+    let (w, h) = (size.width * scale, size.height * scale);
+    image.drawInRect(NSRect::new(
+        NSPoint::new((side - w) / 2., (side - h) / 2.),
+        NSSize::new(w, h),
+    ));
     ctx.flushGraphics();
     NSGraphicsContext::setCurrentContext(previous.as_deref());
     // SAFETY: an empty property dictionary is valid for PNG encoding.
