@@ -1,20 +1,23 @@
-# Builds the macOS disk image and publishes it as a GitHub Release when a
-# version tag is pushed:
+# Builds Anjarai for macOS, Linux and Windows and publishes them as one
+# GitHub Release when a version tag is pushed:
 #
-#   git tag v0.1.0 && git push origin v0.1.0          # release
-#   git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1   # beta
+#   git tag v0.1.0 && git push origin v0.1.0                # release
+#   git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1  # beta
+#
+# Files attached to the release (the website links to these names):
+#   Anjarai-macOS.dmg               Apple silicon + Intel, drag to Applications
+#   Anjarai-Linux-x86_64.tar.gz     binary, desktop entry, icon, install.sh
+#   Anjarai-Windows-x86_64.zip      anjarai.exe
 #
 # A tag with a suffix (-beta.1, -rc.1, ...) is published as a GitHub
-# pre-release. Pre-releases never become "latest", so the main download
-# button keeps serving the newest stable version; the download page offers
-# the beta separately. The tag must match `version` in Cargo.toml.
+# pre-release. Pre-releases never become "latest", so the website's main
+# download keeps serving the newest stable version and offers the beta
+# separately. The tag must match `version` in Cargo.toml. The release is only
+# published if all three builds succeed; manual runs (Actions › Run workflow)
+# just keep the files as build artifacts.
 #
-# The website's download button points at
-# https://github.com/gugupy/Anjarai.App/releases/latest/download/Anjarai-macOS.dmg,
-# so the newest release is always what people get.
-#
-# Optional signing + notarization: add these repository secrets and the build
-# uses them automatically (otherwise the app is ad-hoc signed).
+# Optional macOS signing + notarization: add these repository secrets and the
+# build uses them automatically (otherwise the app is ad-hoc signed).
 #   MACOS_CERT_P12      base64 of a "Developer ID Application" .p12 export
 #   MACOS_CERT_PASSWORD password of that .p12
 #   MACOS_SIGN_IDENTITY e.g. "Developer ID Application: Your Name (TEAMID)"
@@ -30,15 +33,10 @@ permissions:
   contents: write
 
 jobs:
-  macos:
-    # macos-latest is Apple silicon; GitHub moves it to new macOS versions, so
-    # it never hits a retired image (macos-14 was retired in Nov 2026).
-    runs-on: macos-latest
-    env:
-      HAS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
+  check:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Check the tag matches Cargo.toml
         if: startsWith(github.ref, 'refs/tags/')
         run: |
@@ -47,6 +45,16 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match Cargo.toml version $version"
             exit 1
           fi
+
+  macos:
+    needs: check
+    # macos-latest is Apple silicon; GitHub moves it to new macOS versions, so
+    # it never hits a retired image (macos-14 was retired in Nov 2026).
+    runs-on: macos-latest
+    env:
+      HAS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Install Rust (Apple silicon + Intel targets)
         run: |
@@ -87,22 +95,98 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: scripts/package-macos.sh
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Anjarai-macOS
+          path: dist/Anjarai-macOS.dmg
+          if-no-files-found: error
+
+  linux:
+    needs: check
+    # The binary needs at least this runner's glibc (2.39): Ubuntu 24.04,
+    # Debian 13, Fedora 40 or newer. (ubuntu-22.04 is being retired in 2027.)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libfontconfig1-dev libfreetype-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev
+
+      - name: Install Rust
+        run: rustup update stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: linux-release-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build and pack
+        run: scripts/package-linux.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Anjarai-Linux
+          path: dist/Anjarai-Linux-x86_64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup update stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-release-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build
+        run: cargo build --release --locked --bin anjarai
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path target/release/anjarai.exe -DestinationPath dist/Anjarai-Windows-x86_64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Anjarai-Windows
+          path: dist/Anjarai-Windows-x86_64.zip
+          if-no-files-found: error
+
+  release:
+    needs: [macos, linux, windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ls -l dist
           flags=()
           case "$GITHUB_REF_NAME" in
             *-*) flags+=(--prerelease) ;;   # v0.2.0-beta.1, v1.0.0-rc.1, ...
           esac
-          gh release create "$GITHUB_REF_NAME" dist/Anjarai-macOS.dmg \
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Anjarai ${GITHUB_REF_NAME#v}" --generate-notes "${flags[@]}"
-
-      # Manual runs (workflow_dispatch) just keep the image as a build artifact.
-      - name: Upload artifact
-        if: "!startsWith(github.ref, 'refs/tags/')"
-        uses: actions/upload-artifact@v4
-        with:
-          name: Anjarai-macOS
-          path: dist/Anjarai-macOS.dmg

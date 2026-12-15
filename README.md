@@ -109,10 +109,26 @@ signed, and macOS asks users to approve it once in *Privacy & Security*. With a
 Developer ID (`SIGN_IDENTITY`, plus `APPLE_ID`, `APPLE_TEAM_ID` and
 `APPLE_APP_PASSWORD`) it is signed with the hardened runtime and notarized.
 
+### Package for Linux
+
+```sh
+# build dependencies (Debian/Ubuntu)
+sudo apt-get install -y pkg-config libfontconfig1-dev libfreetype-dev \
+  libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev
+scripts/package-linux.sh     # dist/Anjarai-Linux-<arch>.tar.gz
+```
+
+The archive holds the binary, a desktop entry (`assets/linux/app.anjarai.desktop`),
+the icon and `install.sh`, which installs for the current user into
+`~/.local` (`install.sh --uninstall` removes it). At runtime the app needs a
+Vulkan driver and a Secret Service keyring (GNOME Keyring or KWallet).
+
 ### Release
 
-Push a version tag and `.github/workflows/release.yml` builds a universal disk
-image and publishes it as a GitHub Release:
+Push a version tag and `.github/workflows/release.yml` builds macOS (a
+universal disk image), Linux (`ubuntu-24.04`, x86_64 tar.gz) and Windows
+(x86_64 zip) in parallel, and publishes all three as one GitHub Release once
+every build has succeeded:
 
 ```sh
 git tag v0.1.0 && git push origin v0.1.0

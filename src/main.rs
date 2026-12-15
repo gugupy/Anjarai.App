@@ -1,3 +1,6 @@
+// Windows release builds are GUI apps: no console window next to the app.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app_icon;
 mod brand;
 mod runtime;

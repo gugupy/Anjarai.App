@@ -326,6 +326,18 @@ code { font-family: var(--mono); font-size: 13px; line-height: 1.7; }
 }
 .steps .cell b { color: var(--text); font-weight: 500; }
 
+.dl-others { margin-top: .4rem; font-size: 12.5px; color: var(--muted); }
+.dl-others a { color: var(--accent-text); text-decoration: none; }
+.dl-others a:hover { text-decoration: underline; }
+.dl-btn.is-disabled { opacity: .6; pointer-events: none; }
+.cells-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.platform-notes ol { margin: .7rem 0 0; padding-left: 1.2rem; display: grid; gap: .55rem; color: var(--muted); font-size: 13.5px; }
+.platform-notes b, .platform-notes i { color: var(--text); font-weight: 500; }
+.platform-notes code { font-size: 12.5px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: .05rem .3rem; overflow-wrap: anywhere; }
+.platform-notes .cell.is-current { background: var(--panel); }
+.section-head a { color: var(--accent-text); }
+@media (max-width: 720px) { .cells-2 { grid-template-columns: minmax(0, 1fr); } }
+
 /* first launch (Gatekeeper) */
 .gk { margin-top: 2.5rem; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
 .gk-dialog {

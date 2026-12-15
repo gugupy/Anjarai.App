@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Anjarai
+GenericName=Storage Explorer
+Comment=Browse local folders and cloud storage (S3, GCS, Azure Blob) in one place
+Exec=anjarai
+Icon=app.anjarai
+Terminal=false
+Categories=Utility;FileTools;Network;
+Keywords=s3;azure;gcs;cloud;storage;bucket;blob;files;
+StartupWMClass=app.anjarai

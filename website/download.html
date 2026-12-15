@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download Anjarai for macOS</title>
-  <meta name="description" content="Download Anjarai, a native explorer for local folders, Amazon S3, Google Cloud Storage and Azure Blob. For macOS 11 or later, Apple silicon and Intel.">
+  <title>Download Anjarai for macOS, Windows and Linux</title>
+  <meta name="description" content="Download Anjarai, a native explorer for local folders, Amazon S3, Google Cloud Storage and Azure Blob. For macOS, Windows and Linux.">
   <meta name="theme-color" content="#0f0c1c" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f8f6fc" media="(prefers-color-scheme: light)">
   <meta property="og:title" content="Download Anjarai">
@@ -64,12 +64,14 @@
           <span class="tile tile-lg"><img src="assets/anjarai.svg" alt="" width="88" height="88"></span>
           <h1 id="dl-title" class="dl-title">Download Anjarai</h1>
           <p>A native explorer for your local folders, Amazon S3, Google Cloud Storage and Azure Blob. Free, with the source code on GitHub.</p>
-          <a class="btn btn-accent dl-btn" id="dl-mac"
+          <!-- download.js switches this to the visitor's platform. -->
+          <a class="btn btn-accent dl-btn" id="dl-main"
              href="https://github.com/gugupy/Anjarai.App/releases/latest/download/Anjarai-macOS.dmg">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Download for macOS
+            <span id="dl-main-label">Download for macOS</span>
           </a>
           <p class="dl-meta" id="dl-meta">macOS 11 Big Sur or later · Apple silicon and Intel</p>
+          <p class="dl-others">Also for <span id="dl-others"><a href="?platform=windows">Windows</a> · <a href="?platform=linux">Linux</a></span></p>
           <p class="dl-links">
             <a href="https://github.com/gugupy/Anjarai.App/releases/latest" id="dl-notes">Release notes</a>
             <span aria-hidden="true">·</span>
@@ -94,7 +96,7 @@
     <section class="band" id="install" aria-labelledby="install-title">
       <div class="frame">
         <div class="section-head">
-          <p class="tag"><img src="assets/anjarai-mono.svg" alt="" width="16" height="13"> Install</p>
+          <p class="tag"><img src="assets/anjarai-mono.svg" alt="" width="16" height="13"> Install on macOS</p>
           <h2 id="install-title">Three steps, one time</h2>
           <p>Anjarai isn't notarized by Apple yet, so macOS asks you to approve it the first time you open it.</p>
         </div>
@@ -159,20 +161,51 @@
       </div>
     </section>
 
-    <!-- Other platforms -->
+    <!-- Windows and Linux -->
+    <section class="band" id="other-platforms" aria-labelledby="other-title">
+      <div class="frame">
+        <div class="section-head">
+          <p class="tag"><img src="assets/anjarai-mono.svg" alt="" width="16" height="13"> Windows and Linux</p>
+          <h2 id="other-title">Installing on Windows and Linux</h2>
+          <p>Anjarai is developed on macOS. The Windows and Linux builds are new and have had much less testing than the Mac app. Tell us on <a href="https://github.com/gugupy/Anjarai.App/issues">GitHub</a> if something looks off.</p>
+        </div>
+        <div class="cells cells-2 platform-notes">
+          <div class="cell" data-platform="windows">
+            <h3>Windows</h3>
+            <ol>
+              <li>Unzip <b>Anjarai-Windows-x86_64.zip</b> and move <b>anjarai.exe</b> where you keep apps.</li>
+              <li>Open it. Windows may show <i>“Windows protected your PC”</i>, because the app isn't code-signed yet: click <b>More info</b>, then <b>Run anyway</b>. Only the first time.</li>
+              <li>Passwords and keys go to Windows Credential Manager.</li>
+            </ol>
+          </div>
+          <div class="cell" data-platform="linux">
+            <h3>Linux</h3>
+            <ol>
+              <li>Unpack it: <code>tar xzf Anjarai-Linux-x86_64.tar.gz</code></li>
+              <li>Install for your user (adds a menu entry): <code>Anjarai-Linux-x86_64/install.sh</code>. Or just run <code>./anjarai</code> from the folder.</li>
+              <li>Needs a Vulkan graphics driver, and a Secret Service keyring (GNOME Keyring or KWallet) for passwords.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Build from source -->
     <section class="band get" id="source" aria-labelledby="source-title">
       <div class="frame">
         <div class="get-inner">
-          <h2 id="source-title">Linux, Windows, or build it yourself</h2>
-          <p>There are no ready-made builds for Linux and Windows yet. You can build Anjarai from source with a recent Rust toolchain; it's developed and tested on macOS.</p>
+          <h2 id="source-title">Or build it yourself</h2>
+          <p>Any platform with a recent Rust toolchain. On Linux, install the build dependencies listed in the README first.</p>
           <div class="terminal">
             <div class="terminal-bar"><span>Terminal</span><button type="button" class="btn btn-ghost btn-sm" data-copy="cmds">Copy</button></div>
 <pre id="cmds"><code>git clone https://github.com/gugupy/Anjarai.App.git
 cd Anjarai.App
 cargo run --release
 
-<span class="c"># macOS: your own Anjarai.app and .dmg in dist/</span>
-scripts/package-macos.sh</code></pre>
+<span class="c"># macOS: Anjarai.app and a .dmg in dist/</span>
+scripts/package-macos.sh
+<span class="c"># Linux: a .tar.gz with install.sh in dist/</span>
+scripts/package-linux.sh</code></pre>
           </div>
         </div>
       </div>
